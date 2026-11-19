@@ -31,6 +31,7 @@ import { cloudFloor } from './cloud-band';
 import { precipitationUnit } from './units';
 import type { AnimatedWeatherCardConfig, HomeAssistant } from './types';
 import { cardNow, cardDate } from './clock';
+import { localizeUnit } from './localize';
 
 export const VIEW = { grow: 420, shrink: 300, restFrom: 160, restStep: 28, restDur: 220, restRise: 6, restOut: 100, closeVelocity: 0.5, closeShare: 0.3 };
 const IN = css(CURVE.in), OUT = css(CURVE.out);
@@ -75,7 +76,7 @@ function readingsHtml(host: ForecastHost, W: FcWords, slot: Slot | null): string
     const feels = n(pick('apparent_temperature'));
     if (feels !== null) out.push({ label: W.feels_like, value: `${host.temperature(feels)}°` });
     const ws = n(pick('wind_speed')), gust = n(pick('wind_gust_speed'));
-    const wu = String(a.wind_speed_unit ?? 'km/h');
+    const wu = localizeUnit(String(a.wind_speed_unit ?? 'km/h'), hass);
     if (ws !== null) out.push({ label: W.wind, value: `${num(Math.round(ws), lang)} ${wu}`, sub: gust !== null ? fill(W.gusts, { v: `${num(Math.round(gust), lang)} ${wu}` }) : '' });
     const hum = n(pick('humidity'));
     if (hum !== null) out.push({ label: W.humidity, value: `${num(Math.round(hum), lang)}%` });
@@ -95,7 +96,8 @@ function readingsHtml(host: ForecastHost, W: FcWords, slot: Slot | null): string
     if (cloud !== null) out.push({ label: W.cloud_cover, value: `${num(Math.round(cloud), lang)}%` });
     const amt = slot ? n(slot.precipitation) : n(a.precipitation);
     const ch = slot ? n(slot.precipitation_probability) : null;
-    if (amt !== null || ch !== null) out.push({ label: W.precipitation, value: `${num(amt ?? 0, lang, 1)} ${precipitationUnit(a, hass?.config?.unit_system)}`, sub: ch !== null && ch >= 20 ? fill(W.chance_of, { v: num(Math.round(ch), lang) }) : '' });
+    const pu = localizeUnit(precipitationUnit(a, hass?.config?.unit_system), hass);
+    if (amt !== null || ch !== null) out.push({ label: W.precipitation, value: `${num(amt ?? 0, lang, 1)} ${pu}`, sub: ch !== null && ch >= 20 ? fill(W.chance_of, { v: num(Math.round(ch), lang) }) : '' });
     // A station's rain at now: today's, the rate while it rains, and its totals, each in its sensor's unit
     if (!slot) {
         const today = host.reading?.('rain_today'), rate = host.reading?.('rain_now');
@@ -107,15 +109,17 @@ function readingsHtml(host: ForecastHost, W: FcWords, slot: Slot | null): string
             const v = e ? parseFloat(String(e.state)) : NaN;
             if (!isFinite(v)) continue;
             const unit = typeof e?.attributes?.unit_of_measurement === 'string' ? e.attributes.unit_of_measurement : 'mm';
-            out.push({ label, value: `${num(Math.max(0, v), lang, /\bin\b|inch/i.test(unit) ? 2 : 1)} ${unit}`.trim() });
+            out.push({ label, value: `${num(Math.max(0, v), lang, /\bin\b|inch/i.test(unit) ? 2 : 1)} ${localizeUnit(unit, hass)}`.trim() });
         }
     }
     const vis = n(a.visibility);
-    if (vis !== null && !slot) out.push({ label: W.visibility, value: `${num(vis, lang)} ${a.visibility_unit ?? 'km'}` });
+    const vu = localizeUnit(String(a.visibility_unit ?? 'km'), hass);
+    if (vis !== null && !slot) out.push({ label: W.visibility, value: `${num(vis, lang)} ${vu}` });
     // The card's own readings at now: air quality and any sensor
     if (!slot) for (const r of host.readings?.() ?? []) out.push({ label: r.label, value: r.value, sub: r.word });
     const pr = n(pick('pressure'));
-    if (pr !== null) out.push({ label: W.pressure, value: `${num(Math.round(pr), lang)} ${a.pressure_unit ?? 'hPa'}` });
+    const pru = localizeUnit(String(a.pressure_unit ?? 'hPa'), hass);
+    if (pr !== null) out.push({ label: W.pressure, value: `${num(Math.round(pr), lang)} ${pru}` });
     return out.map(r => `<div class="fv-rd"><span class="fv-rd-l">${esc(r.label)}</span><strong>${esc(r.value)}</strong><em${r.sub ? '' : ' aria-hidden="true"'}>${esc(r.sub || ' ')}</em></div>`).join('');
 }
 

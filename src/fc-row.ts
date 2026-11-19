@@ -10,7 +10,7 @@
 // fixed temperature scale.
 
 import { CURVE, HOUR, clamp, css, ease, esc, num, reducedMotion, spring, whole } from './fc-core';
-import { dayKey } from './localize';
+import { dayKey, localizeUnit } from './localize';
 import { HourRow, METRICS, METRIC_FIELD, Metric, Week, dayName } from './fc-data';
 import { FcWords, fill } from './fc-words';
 import { Tints, glyph } from './fc-glyphs';
@@ -254,7 +254,7 @@ export function createHourly(o: HourlyOptions): Hourly {
         switch (m) {
             case 'temp': case 'feels': case 'dew': return whole(v);
             case 'chance': case 'humidity': case 'cloud': return Math.round(v) > 0 ? pct(v) : '';
-            case 'amount': return v > 0 ? `${num(v, o.lang, digits)}${peaks.has(i) && o.unit ? `<i class="fc-u">${esc(o.unit)}</i>` : ''}` : '';
+            case 'amount': return v > 0 ? `${num(v, o.lang, digits)}${peaks.has(i) && o.unit ? `<i class="fc-u">${esc(localizeUnit(o.unit, o.hass))}</i>` : ''}` : '';
             case 'uv': case 'gust': return Math.round(v) > 0 ? num(Math.round(v), o.lang) : '';
             case 'wind': return Math.round(v) > 0 ? `${windArrow(h.bearing)}${num(Math.round(v), o.lang)}` : '';
             case 'pressure': return num(v, o.lang, pressureDigits(units), false);

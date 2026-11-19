@@ -226,6 +226,31 @@ const STRINGS: Record<string, Partial<Record<CardString, string>>> = {
     },
 };
 
+const ECMA_UNITS: Record<string, string> = {
+    'm/s': 'meter-per-second',
+    'km/h': 'kilometer-per-hour',
+    'mm/h': 'millimeter-per-hour',
+    'mph': 'mile-per-hour',
+    'km': 'kilometer',
+    'mi': 'mile',
+    'mm': 'millimeter',
+    'in': 'inch',
+};
+
+export type CardUnitString = 'hpa' | 'kpa' | 'mmhg' | 'inhg' | 'mbar';
+
+const UNIT_STRINGS: Record<string, Partial<Record<CardUnitString, string>>> = {
+    en: {
+        hpa: 'hPa', kpa: 'kPa', mmhg: 'mmHg', inhg: 'inHg', mbar: 'mbar',
+    },
+    uk: {
+        hpa: 'гПа', kpa: 'кПа', mmhg: 'мм рт.ст.', mbar: 'мбар',
+    },
+    ru: {
+        hpa: 'гПа', kpa: 'кПа', mmhg: 'мм рт.ст.', mbar: 'мбар',
+    },
+}
+
 /** The parts of `hass` these helpers read. */
 export interface LocaleSource {
     language?: string;
@@ -274,6 +299,7 @@ export function fromTable<K extends string>(table: Record<string, Partial<Record
 
 /** The strings by language, for tests and docs. */
 export const CARD_STRINGS: Readonly<typeof STRINGS> = STRINGS;
+export const CARD_UNIT_STRINGS: Readonly<typeof UNIT_STRINGS> = UNIT_STRINGS;
 
 /**
  * Whether times use AM/PM, the way Home Assistant decides it: the user's
@@ -418,10 +444,17 @@ export function formatDuration(hours: number, hass?: LocaleSource): string {
     const DurationFormat = (Intl as unknown as {
         DurationFormat?: new (locale?: string, options?: { style: string }) => { format(d: object): string };
     }).DurationFormat;
-    if (DurationFormat && hass) {
+    if (hass) {
+        if (DurationFormat) {
+            try {
+                return new DurationFormat(language, { style: 'narrow' })
+                    .format(h > 0 ? { hours: h, minutes: m } : { minutes: m });
+            } catch { /* fall through */ }
+        }
         try {
-            return new DurationFormat(language, { style: 'narrow' })
-                .format(h > 0 ? { hours: h, minutes: m } : { minutes: m });
+            const fmt = (val: number, unit: 'hour' | 'minute') =>
+                new Intl.NumberFormat(language, { style: 'unit', unit, unitDisplay: 'narrow' }).format(val);
+            return h > 0 ? `${fmt(h, 'hour')} ${fmt(m, 'minute')}` : fmt(m, 'minute');
         } catch { /* fall through */ }
     }
     if (language.toLowerCase().split('-')[0] === 'uk') {
@@ -488,4 +521,34 @@ export function timeHtml(formatted: string, ampmClass: string): string {
     const match = formatted.match(/^(.*?)\s?([AaPp]\.?\s?[Mm]\.?)$/);
     if (!match) return escapeHtml(formatted);
     return `${escapeHtml(match[1])}<span class="${ampmClass}">${escapeHtml(match[2])}</span>`;
+}
+
+/**
+ * The unit in the dashboard's language: browser-formatted via Intl.NumberFormat where supported, or from the card's string table
+ * for pressure units, falling back to the raw string.
+ */
+export function localizeUnit(
+    unit: string | undefined,
+    hass?: LocaleSource,
+): string {
+    const raw = unit ?? '';
+    if (!raw || !hass) return raw;
+
+    const ecmaUnit = ECMA_UNITS[raw.toLowerCase()];
+    if (!ecmaUnit) {
+        const key = raw.toLowerCase() as CardUnitString;
+        return key in CARD_UNIT_STRINGS.en ? fromTable(CARD_UNIT_STRINGS, hass, key) : raw;
+    }
+
+    try {
+        const language = cardLanguage(hass);
+        const parts = new Intl.NumberFormat(language, {
+            style: 'unit',
+            unit: ecmaUnit,
+            unitDisplay: 'short',
+        }).formatToParts(0);
+        const unitPart = parts.find(p => p.type === 'unit')?.value;
+        if (unitPart && unitPart.trim()) return unitPart;
+    } catch { }
+    return raw;
 }
