@@ -308,6 +308,36 @@ const CS: FcWords = {
     no_forecast: 'Tato meteorologická entita nemá předpověď',
 };
 
+const RU: FcWords = {
+    now: 'Сейчас', back: 'Вернуться к текущему прогнозу', hours: 'Почасовой прогноз', hourly: 'Ежечасный', daily: 'Ежедневный', show: 'Показать',
+    today: 'Сегодня', tonight: 'Ночью',
+    temp: ['Температура', 'Погода'], feels: ['По ощущению', 'Комфорт'],
+    chance_rain: 'Дождь', chance_snow: 'Снег', chance_sleet: 'Снег с дождём',
+    amount_rain: 'Осадки', amount_snow: 'Покров', amount_sleet: 'Осадки',
+    chance: 'Вероятность', amount: 'Осадки',
+    name_temp: 'Температура воздуха', name_feels: 'По ощущению',
+    name_chance_rain: 'Вероятность дождя', name_chance_snow: 'Вероятность снега', name_chance_sleet: 'Вероятность мокрого снега',
+    name_amount_rain: 'Количество осадков', name_amount_snow: 'Снежный покров', name_amount_sleet: 'Количество осадков',
+    chip_uv: ['УФ-индекс', 'УФ'], chip_wind: ['Ветер', 'Ветер'], chip_gust: ['Порывы', 'Порывы'], chip_humidity: ['Влажность', 'Влажность'], chip_dew: ['Точка росы', 'Роса'], chip_cloud: ['Облачность', 'Облака'], chip_pressure: ['Давление', 'Давление'], name_gust: 'Порывы ветра',
+    degrees: '{v} градусов', percent: '{v} процентов',
+    day_row: '{day}: {cond}, минимально {lo}, максимально {hi}', day_now: ', сейчас {v}',
+    h: 'макс', l: 'мин', high_low: 'Максимально {h}, минимально {l}',
+    rain: 'Дождь', snow: 'Снег', sleet: 'Снег с дождём', storms: 'Гроза',
+    from: '{k} с {a}', from_to: '{k} с {a} до {b}', until: '{k} до {b}', all_day: '{k} весь день', all_night: '{k} всю ночь',
+    until_bare: 'до {b}', all_day_bare: 'весь день', all_night_bare: 'всю ночь',
+    dry_day: 'Днём без осадков', dry_night: 'Ночью без осадков', dry_morning: 'Утром без осадков',
+    k_today: '{k} сегодня', k_tomorrow: '{k} завтра', midnight: 'полуночи',
+    chance_of: '{v}\u00a0% вероятности',
+    sunny: 'Ясно', 'clear-night': 'Безоблачно', partlycloudy: 'Малооблачно', cloudy: 'Пасмурно', fog: 'Туман', rainy: 'Дождь', pouring: 'Ливень',
+    lightning: 'Гроза', 'lightning-rainy': 'Дождь с грозой', snowy: 'Снег', 'snowy-rainy': 'Снег с дождём', hail: 'Град', windy: 'Ветрено',
+    'windy-variant': 'Ветрено', exceptional: 'Аномально',
+    view: 'Погода: {place}', close: 'Закрыть', more: 'История и настройки', now_head: 'Сейчас', at_head: 'В {t}',
+    wind: 'Ветер', gusts: 'Порывы {v}', humidity: 'Влажность', dew_point: 'Точка росы', uv: 'УФ-индекс', uv_max: 'Макс. УФ сегодня', rain_event: 'Всего осадков', rain_week: 'Осадки за неделю', rain_month: 'Осадки за месяц', rain_year: 'Осадки за год', cloud_cover: 'Облачность',
+    precipitation: 'Осадки', visibility: 'Видимость', pressure: 'Давление', feels_like: 'По ощущению',
+    clock: 'Часы и погода', alarm: 'Будильник', gusts_to: 'Порывы до {v} в {t}', freezing: '{v} в {t}',
+    no_forecast: 'У этого источника нет прогноза',
+};
+
 // Home Assistant's Norwegian is Bokmål (`nb`); `no` and Nynorsk (`nn`) get the same words, as in localize.ts
 export const FC_WORDS_MORE: Record<string, FcWords> = {
     cs: CS,
@@ -318,6 +348,7 @@ export const FC_WORDS_MORE: Record<string, FcWords> = {
     pl: PL,
     pt: PT,
     ro: RO,
+    ru: RU,
     nb: NB,
     no: NB,
     nn: NB,

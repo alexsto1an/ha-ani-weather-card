@@ -70,6 +70,14 @@ describe('localized weather card', () => {
         expect(card.querySelector('.indoor-label')!.textContent).toBe('У приміщенні');
     });
 
+    it.each(['ru', 'ru-RU'])('speaks %s language and its 24-hour clock', async (language: string) => {
+        await mount(hass(true, language, 'language'));
+        expect(sunMetric().querySelector('.attribute-label > span')!.textContent).toBe('Заход');
+        expect(sunMetric().querySelector('.attribute-text')!.textContent).toBe('19:12');
+        expect(card.querySelector('.feels-like')!.textContent).toMatch(/^По ощущению /);
+        expect(card.querySelector('.indoor-label')!.textContent).toBe('В помещении');
+    });
+
     const indoor = () => card.querySelector('.indoor-climate-inline')!;
 
     it('introduces the indoor reading with the word by default', async () => {

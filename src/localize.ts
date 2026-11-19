@@ -209,6 +209,21 @@ const STRINGS: Record<string, Partial<Record<CardString, string>>> = {
         dew_point: 'Точка роси', visibility: 'Видимість', cloud_cover: 'Хмарність', gusts: 'Пориви',
         aqi: 'Якість повітря', aqi_good: 'Добра', aqi_moderate: 'Помірна', aqi_sensitive: 'Шкідлива для чутливих', aqi_unhealthy: 'Шкідлива', aqi_very_unhealthy: 'Дуже шкідлива', aqi_hazardous: 'Небезпечна',
     },
+    ru: {
+        feels_like: 'По ощущению', indoors: 'В помещении',
+        sunrise: 'Восход', sunset: 'Заход', solar_noon: 'Зенит', daylight: 'Световой день',
+        first_light: 'Рассвет', last_light: 'Сумерки', moon: 'Луна',
+        in_duration: 'через {duration}',
+        daylight_day: '{delta} со вчерашнего дня', daylight_week: '{delta} с прошлой недели', daylight_month: '{delta} с прошлого месяца',
+        shift_earlier: 'на {delta} раньше', shift_later: 'на {delta} позже',
+        shift_day: '{shift}, чем вчера', shift_week: '{shift}, чем на прошлой неделе', shift_month: '{shift}, чем в прошлом месяце',
+        note_reading: 'Анализ прогноза', note_writing: 'Написание заметки',
+        uv_index: 'УФ-индекс',
+        uv_low: 'Низкий', uv_moderate: 'Умеренный', uv_high: 'Высокий', uv_very_high: 'Очень высокий', uv_extreme: 'Экстремальный',
+        rain_today: 'Осадки', rain_now: 'Интенсивность',
+        dew_point: 'Точка росы', visibility: 'Видимость', cloud_cover: 'Облачно', gusts: 'Порывы',
+        aqi: 'Качество воздуха', aqi_good: 'Хорошее', aqi_moderate: 'Среднее', aqi_sensitive: 'Слегка вредное', aqi_unhealthy: 'Вредное', aqi_very_unhealthy: 'Очень вредное', aqi_hazardous: 'Опасное',
+    },
 };
 
 /** The parts of `hass` these helpers read. */
