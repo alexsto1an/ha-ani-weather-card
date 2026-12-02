@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **Low planes on a narrow card** were hardly seen. Their way ran behind the note or the condition nearly edge to edge, so they crossed the whole card dimmed and without their tag; at night, only their lights showed, faintly. A plane that would spend most of its way behind the words now flies the open sky under them, at full strength and with its tag, higher planes still higher. Where there's no room under the words, or the words cover less of its way, it flies as before.
+
 ## [1.5.0] - 2026-12-01
 
 Season's greetings! 🎄 The card gets some holiday cheer in this one: fairy lights, a sleigh across the moon and fireworks for the new year, with more seasons through the year. They're off by default so you have to turn them on if you want them.

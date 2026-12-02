@@ -58,6 +58,21 @@ const LABEL_FADE_SEC = 0.6;
 /** The plane steps back while it passes behind the hero text, then comes forward again. */
 const PLANE_BEHIND_TEXT_OPACITY = 0.35;
 const PLANE_DIM_SEC = 0.5;
+/**
+ * A plane that would spend more than this share of its way across behind the
+ * hero text flies the open sky under the text instead. Low traffic on a narrow
+ * card crosses the note or the condition nearly edge to edge, dimmed and with
+ * no tag, and so is hardly seen; a cruising plane only brushes the temperature,
+ * and keeps the top of the sky.
+ */
+export const LANE_BEHIND_SHARE = 0.45;
+/** The lane keeps this far from the text above it and the readings below. */
+const LANE_MARGIN_PX = 8;
+/** A lane needs this much more than the plane's height, or the plane keeps its own way. */
+const LANE_ROOM_PX = 16;
+/** The band planFlyover puts planes in, as percent of the card's height: the lane keeps their order within it. */
+const SKY_BAND_TOP = 3;
+const SKY_BAND_BOTTOM = 40;
 /** Start/end this far past the card edge so the plane and its tag enter fully hidden. */
 const OFFSCREEN_MARGIN_PX = 110;
 /** Gap between the plane and its tag. */
@@ -141,6 +156,33 @@ export class PlanesAnimation extends BaseAnimation {
         return clearX;
     }
 
+    /**
+     * The open sky under the hero text, in layer pixels: from the foot of its
+     * lowest line to the top of the next block (the readings, or the
+     * forecast), each with a margin. With nothing under the text, it runs to
+     * the card's foot.
+     */
+    private clearLane(layer: HTMLElement): { top: number; bottom: number } {
+        const origin = layer.getBoundingClientRect();
+        let top = 0;
+        this.element.querySelectorAll('.main-weather-info > *').forEach(line => {
+            const r = line.getBoundingClientRect();
+            if (r.width === 0 || r.height === 0) return;
+            top = Math.max(top, r.bottom - origin.top);
+        });
+        let bottom = layer.offsetHeight;
+        const info = this.element.querySelector('.weather-info');
+        if (info) {
+            for (const block of Array.from(info.children)) {
+                if (block.classList.contains('main-weather-info')) continue;
+                const r = block.getBoundingClientRect();
+                if (r.height === 0 || r.top - origin.top <= top) continue;
+                bottom = Math.min(bottom, r.top - origin.top);
+            }
+        }
+        return { top: top + LANE_MARGIN_PX, bottom: bottom - LANE_MARGIN_PX };
+    }
+
     private launch(flight: FlightInfo, options: FlyoverOptions): boolean {
         // Staggered launches can land after a pause or stop; drop them.
         if (this.state !== AnimationLifecycleState.ACTIVE || !window.AnimatedWeatherCardGsap) return false;
@@ -161,6 +203,24 @@ export class PlanesAnimation extends BaseAnimation {
         const planeHeight = planeWidth * drawing.aspect;
         const layerWidth = layer.offsetWidth || this.element.offsetWidth || 400;
         const layerHeight = layer.offsetHeight || this.element.offsetHeight || 200;
+
+        // Mostly behind the words, the plane would cross dimmed and untagged:
+        // it takes the open sky under them, higher planes still higher, when
+        // there's room for it and its tag. Otherwise it keeps its way, and
+        // dims behind the text as below.
+        const wayTop = (Math.min(plan.startYPercent, plan.endYPercent) / 100) * layerHeight;
+        const wayBottom = (Math.max(plan.startYPercent, plan.endYPercent) / 100) * layerHeight + planeHeight;
+        if (this.heroClearX(layer, wayTop, wayBottom) > layerWidth * LANE_BEHIND_SHARE) {
+            const lane = this.clearLane(layer);
+            if (lane.bottom - lane.top >= planeHeight + LANE_ROOM_PX) {
+                const inLane = (percent: number) => {
+                    const share = Math.min(1, Math.max(0, (percent - SKY_BAND_TOP) / (SKY_BAND_BOTTOM - SKY_BAND_TOP)));
+                    return ((lane.top + share * (lane.bottom - lane.top - planeHeight)) / layerHeight) * 100;
+                };
+                plan.startYPercent = inLane(plan.startYPercent);
+                plan.endYPercent = inLane(plan.endYPercent);
+            }
+        }
 
         const plane = document.createElement('div');
         plane.className = ['plane-gsap', plan.direction === 1 ? 'eastbound' : 'westbound', options.night ? 'night' : '']

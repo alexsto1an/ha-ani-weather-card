@@ -145,6 +145,96 @@ describe('PlanesAnimation', () => {
         expect(tlFor(1).to).toHaveBeenCalledWith(westLabel, expect.objectContaining({ opacity: 0 }), expect.any(Number));
     });
 
+    describe('the open sky under the words', () => {
+        // jsdom lays nothing out: a narrow card as measured on a wall display
+        // (404 × 566), its place, temperature and a two-line note, and the
+        // readings under them. `noteRight` and `readingsTop` change its shape.
+        function layOut(noteRight: number, readingsTop: number): () => void {
+            const info = document.createElement('div');
+            info.className = 'weather-info';
+            info.innerHTML = `
+                <div class="main-weather-info">
+                    <div class="location"></div><div class="temperature"></div><p class="weather-note"></p>
+                </div>
+                <div class="weather-attributes"></div>`;
+            element.querySelector('.animated-weather-card')!.appendChild(info);
+            const box = (top: number, bottom: number, left: number, right: number) =>
+                ({ top, bottom, left, right, width: right - left, height: bottom - top, x: left, y: top, toJSON: () => ({}) }) as DOMRect;
+            const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+                if (this.classList.contains('location')) return box(20, 40, 20, 60);
+                if (this.classList.contains('temperature')) return box(44, 116, 16, 128);
+                if (this.classList.contains('weather-note')) return box(156, 196, 20, noteRight);
+                if (this.classList.contains('weather-attributes')) return box(readingsTop, 385, 20, 384);
+                return box(0, 566, 0, 404);
+            });
+            const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(404);
+            const height = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(566);
+            return () => { rects.mockRestore(); width.mockRestore(); height.mockRestore(); };
+        }
+        // A departure climbing out at 4,700 ft, east, and an overflight at cruise
+        const low = (id: string) => flight(id, { aircraftCode: 'A20N', altitudeFt: 4675, groundSpeedKt: 260, heading: 159, verticalSpeed: 2752 });
+        const cruise = (id: string) => flight(id, { aircraftCode: 'B739', altitudeFt: 36000, groundSpeedKt: 460, heading: 60 });
+        const startY = (id: string) => {
+            const plane = element.querySelector(`.plane-gsap[data-flight-id="${id}"]`);
+            const call = gsap().set.mock.calls.find(c => c[0] === plane);
+            return (call![1] as { y: number }).y;
+        };
+        const dimmed = (id: string) => {
+            const body = element.querySelector(`.plane-gsap[data-flight-id="${id}"] .plane-body`);
+            return gsap().set.mock.calls.some(c => c[0] === body && (c[1] as { opacity?: number }).opacity === 0.35);
+        };
+
+        it('flies a plane that would cross the note in the open sky under it, at full strength', () => {
+            const restore = layOut(384, 291);
+            planes.flyOver([low('low')], DAY);
+            const y = startY('low');
+            // Under the note (196 + 8) and above the readings (291 − 8)
+            expect(y).toBeGreaterThanOrEqual(204);
+            expect(y).toBeLessThan(283);
+            expect(dimmed('low')).toBe(false);
+            // Its tag shows as it comes onto the card, not once past the words
+            const label = element.querySelector('.plane-gsap[data-flight-id="low"] .plane-label');
+            const tl = gsap().timeline.mock.results[0].value as { to: ReturnType<typeof vi.fn> };
+            const crossing = (tl.to.mock.calls[0][1] as { duration: number }).duration;
+            const show = tl.to.mock.calls.find(c => c[0] === label);
+            expect(show![2]).toBeLessThan(crossing * 0.2);
+            restore();
+        });
+
+        it('keeps a cruising plane high, where it only brushes the temperature', () => {
+            const restore = layOut(384, 291);
+            planes.flyOver([cruise('high')], DAY);
+            expect(startY('high')).toBeLessThan(60);
+            restore();
+        });
+
+        it('keeps higher planes higher in the lane', () => {
+            const restore = layOut(384, 291);
+            planes.flyOver([low('a'), flight('b', { aircraftCode: 'A20N', altitudeFt: 9000, groundSpeedKt: 300, heading: 100 })], DAY);
+            vi.advanceTimersByTime(PLANE_STAGGER_MS);
+            expect(startY('b')).toBeGreaterThanOrEqual(204);
+            expect(startY('b')).toBeLessThan(startY('a'));
+            restore();
+        });
+
+        it('leaves a plane its way, dimmed behind the words, where the words cover less of it or no lane fits', () => {
+            // A short note: the text ends early, so the plane crosses most of the card in open sky
+            let restore = layOut(150, 291);
+            planes.flyOver([low('short')], DAY);
+            expect(startY('short')).toBeLessThan(200);
+            expect(dimmed('short')).toBe(true);
+            restore();
+            completeTimeline(0);
+            element.querySelector('.weather-info')?.remove();
+            // The readings right under the note: no room for the plane and its tag
+            restore = layOut(384, 215);
+            planes.flyOver([low('tight')], DAY);
+            expect(startY('tight')).toBeLessThan(200);
+            expect(dimmed('tight')).toBe(true);
+            restore();
+        });
+    });
+
     it('marks planes flown at night, and shows their lights only then', () => {
         planes.flyOver([flight('a')], DAY);
         expect(element.querySelectorAll('.plane-light')).toHaveLength(0);
