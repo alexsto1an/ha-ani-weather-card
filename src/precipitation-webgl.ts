@@ -90,6 +90,7 @@ export class PrecipitationSurface {
     private readonly maxBufferSize: number;
     private readonly batches: WebGLParticles[] = [];
     private frameId = 0;
+    private lastDrawTime = 0;
     private side = -1;
     private frameWidth = 0;
     private frameHeight = 0;
@@ -163,7 +164,8 @@ export class PrecipitationSurface {
         this.side = side;
         const width = this.frameWidth = Math.max(1, widthPx + side * 2);
         const height = this.frameHeight = Math.max(1, heightPx + (this.spill ? FALLOUT_PX + SPILL_MARGIN : 0));
-        const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / (width * height)),
+        const maxDpr = this.card.hasAttribute('data-low-power') ? 1 : 2;
+        const ratio = Math.min(window.devicePixelRatio || 1, maxDpr, Math.sqrt(MAX_PIXELS / (width * height)),
             this.maxBufferSize / Math.max(width, height));
         canvas.style.left = `${-side}px`;
         canvas.style.width = `${width}px`;
@@ -203,6 +205,12 @@ export class PrecipitationSurface {
 
     private readonly tick = (now: number): void => {
         this.frameId = 0;
+        const maxFps = Number(this.card.dataset.maxFps) || 0;
+        if (maxFps > 0 && this.lastDrawTime > 0 && now - this.lastDrawTime < 1000 / maxFps - 2) {
+            this.schedule();
+            return;
+        }
+        this.lastDrawTime = now;
         this.draw(now);
         this.schedule();
     };
