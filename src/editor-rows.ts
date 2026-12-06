@@ -31,7 +31,7 @@ export interface RowContext {
 
 /** What the card does when an option is left out */
 export const DEFAULTS: Readonly<Record<string, unknown>> = {
-    show_location: true, temperature_decimals: 0, compact: false, layout: 'default', color_palette: 'default',
+    show_location: true, temperature_decimals: 0, compact: false, background_only: false, layout: 'default', color_palette: 'default',
     hero: 'temperature', show_clock: false, show_date: false, show_forecast: false, show_days: false, forecast_days: 7,
     forecast_metric: 'temp', show_chips: true, forecast_graph: 'line',
     show_attributes: true, show_attribute_labels: true, show_attribute_icons: true, show_indoor: true, indoor_style: 'label',
@@ -133,6 +133,7 @@ export const ROWS: Readonly<Record<string, RowSpec>> = {
     // Layout and colors
     // The presets stand in for it among the basics; it shows there once a card is a strip or a nightstand
     layout: { tier: 'all', keys: ['compact', 'layout'] },
+    background_only: { tier: 'all', keys: ['background_only'] },
     color_palette: { tier: 'basic', keys: ['color_palette'] },
     temperature_decimals: { tier: 'all', keys: ['temperature_decimals'] },
     // The card's own units (units.ts)
@@ -241,7 +242,7 @@ export const ROWS: Readonly<Record<string, RowSpec>> = {
 export const SECTIONS: Readonly<Record<string, readonly string[]>> = {
     start: ['preset'],
     weather: ['entity', 'name', 'show_location', 'outdoor_sensor_entity', 'feels_like_entity', 'another_place', 'place_fields'],
-    look: ['layout', 'color_palette', 'temperature_decimals'],
+    look: ['layout', 'background_only', 'color_palette', 'temperature_decimals'],
     units: ['temperature_unit', 'wind_speed_unit'],
     nightstand: ['why_nightstand_only', 'alarm_entity', 'wake_time', 'night', 'night_sensor', 'night_lux', 'bed_time', 'night_red'],
     forecast: ['why_forecast_nightstand', 'show_forecast', 'forecast_days', 'forecast_metric', 'show_chips', 'forecast_graph', 'time_date', 'hero'],

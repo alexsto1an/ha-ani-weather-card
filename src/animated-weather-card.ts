@@ -239,6 +239,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     /** The gestures' actions, against the weather entity */
     private actionsConfig(): ActionsConfig {
         if (this.surface === 'view') return {};
+        if (this.backgroundOnly()) return { tap_action: { action: 'none' } };
         const actions = readActions(this.config, this.config?.entity);
         if (actions.tap_action) return actions;
         // A bedside screen opens nothing bright on a tap; tap_action still sets one
@@ -308,8 +309,12 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     }
 
     /** The forecast bundle has something to draw here */
+    private backgroundOnly(): boolean {
+        return this.surface !== 'forecast' && !!this.config?.background_only;
+    }
+
     private extrasWanted(): boolean {
-        if (this.config?.background_only) return false;
+        if (this.backgroundOnly()) return false;
         return this.forecastOn() || this.following || !!this.config?.show_clock || !!this.config?.show_date || this.heroClock();
     }
 
@@ -349,7 +354,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
      */
     private applyTextSizes(): void {
         const config = this.config ?? {};
-        if (config.background_only) return;
+        if (this.backgroundOnly()) return;
         const own = this.surface === 'view' || config.layout === 'nightstand';
         // The forecast card takes the forecast's size alone, and its strip no more than it has room for
         const forecast = config.compact ? Math.min(STRIP_SIZE_MAX, forecastScale(config.forecast_size)) * TEXT_BASE_PX.forecast_size : config.forecast_size;
@@ -806,7 +811,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
 
         // Compact: the hero on one line, no metric row
         const compact = !!this.config.compact;
-        const backgroundOnly = !!this.config.background_only;
+        const backgroundOnly = this.backgroundOnly();
         const hero = this.heroClock();
 
         // Generate custom color styles using extracted utility function
@@ -963,7 +968,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
      * for one.
      */
     private noteEnabled(): boolean {
-        if (this.config?.background_only) return false;
+        if (this.backgroundOnly()) return false;
         return !!(this.config?.note_entity || this.config?.show_note) && !this.config.compact && this.surface !== 'forecast'
             && this.config.layout !== 'nightstand';
     }
@@ -1618,7 +1623,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     /** A new list, or new labels or icons: the row alone is drawn again, and the weather goes on */
     private redrawRow(): void {
         const info = this.querySelector('.animated-weather-card .weather-info');
-        if (!info || this.config?.compact || this.config?.background_only) return;
+        if (!info || this.config?.compact || this.backgroundOnly()) return;
         const old = info.querySelector(':scope > .weather-attributes');
         const html = this.rowHtml(this._pressureTrend ?? null).trim();
         if (old && html) {

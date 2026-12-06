@@ -296,7 +296,7 @@ export interface AnimatedWeatherCardConfig {
     indoor_style?: 'label' | 'icon' | 'both';
     /** One line: the temperature and condition over the moving sky */
     compact?: boolean;
-    /** Sky and weather animations only: omit text, readings, skeleton, forecast and note */
+    /** Sky and weather animations only: omit text, readings, skeleton, forecast and note (overrides compact and layout: nightstand; ignored on the forecast card). No tap action in this mode */
     background_only?: boolean;
     /** Temperatures to one decimal (1), or in whole degrees (0, the default) */
     temperature_decimals?: number;

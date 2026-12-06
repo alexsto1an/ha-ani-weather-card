@@ -868,6 +868,7 @@ sunset_hour: 19
 | Option | Default | Description |
 | --- | --- | --- |
 | `compact` | `false` | One line about 88 px tall: the temperature and condition, with the location and "feels like" beside them. Two rows in the sections view |
+| `background_only` | `false` | Sky and weather animations only: omits text, readings, skeleton, forecast and AI note. The card has no tap action in this mode, since there's nothing to tap. Overrides `compact` and `layout: nightstand`, and is ignored on the forecast card |
 | `temperature_decimals` | `0` | `1` shows the temperature, "feels like" and the indoor temperature to one decimal, `21.5°`, in your language's format, the big temperature's decimals at 70% of its size. `0` rounds them to whole degrees |
 | `temperature_unit` | your Home Assistant's | The card's temperatures: `C` or `F`, whatever Home Assistant gives them in, or `both` for Home Assistant's own with the other unit's temperature before the condition. With it set, the big temperature says its unit, `21°C`. See [Another unit](#another-unit) |
 | `wind_speed_unit` | your Home Assistant's | The card's wind speeds and gusts: `km/h`, `mph`, `m/s`, `kn` or `ft/s` |

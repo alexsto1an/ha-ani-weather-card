@@ -46,7 +46,7 @@ describe('background_only option', () => {
         expect(card.querySelector('.animation-layer')).not.toBeNull();
     });
 
-    it('omits weather-info, weather-skeleton, and extras when background_only is true', () => {
+    it('omits weather-info, weather-skeleton, and extras when background_only is true, and disables tap action', () => {
         (card as any).setConfig({
             type: 'custom:animated-weather-card',
             entity: 'weather.home',
@@ -63,5 +63,36 @@ describe('background_only option', () => {
         expect(card.querySelector('.sky')).not.toBeNull();
         expect(card.querySelector('.animation-layer')).not.toBeNull();
         expect(card.querySelector('.clouds-container')).not.toBeNull();
+        expect((card as any).actionsConfig()).toEqual({ tap_action: { action: 'none' } });
+    });
+
+    it('overrides compact and layout: nightstand on the weather card', () => {
+        (card as any).setConfig({
+            type: 'custom:animated-weather-card',
+            entity: 'weather.home',
+            background_only: true,
+            compact: true,
+            layout: 'nightstand',
+        });
+        document.body.appendChild(card);
+        (card as any).hass = makeHass();
+
+        expect(card.querySelector('.weather-info')).toBeNull();
+        expect(card.querySelector('.weather-skeleton')).toBeNull();
+        expect(card.querySelector('.sky')).not.toBeNull();
+    });
+
+    it('is ignored on the forecast card', () => {
+        const fc = document.createElement('animated-forecast-card');
+        (fc as any).setConfig({
+            type: 'custom:animated-forecast-card',
+            entity: 'weather.home',
+            background_only: true,
+        });
+        document.body.appendChild(fc);
+        (fc as any).hass = makeHass();
+
+        expect(fc.querySelector('.weather-info')).not.toBeNull();
+        fc.remove();
     });
 });
