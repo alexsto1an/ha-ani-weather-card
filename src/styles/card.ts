@@ -1300,10 +1300,4 @@ ${iconBoxCss('animated-weather-card')}
         .plane-label > span { display: block; }
         .plane-flight { font-weight: 500; opacity: 0.72; }
 
-        /* Low-power mode: skip expensive CSS Gaussian blur on moving clouds/fog */
-        .animated-weather-card[data-low-power] .cloud-gsap,
-        .animated-weather-card[data-low-power] .fog-layer {
-          filter: none !important;
-        }
-
 `;

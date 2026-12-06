@@ -445,7 +445,7 @@ export function createCloud(cloudLayer: Element, settings: any, layerIndex: numb
         // No canvas: the body and its puffs, blurred by CSS
         cloud.style.borderRadius = '50px';
         cloud.style.background = cloudColor;
-        if (blur > 0 && !cardElement.hasAttribute('data-low-power')) cloud.style.filter = `blur(${blur}px)`;
+        if (blur > 0) cloud.style.filter = `blur(${blur}px)`;
         for (const puff of shape.puffs) {
             const el = document.createElement('div');
             el.style.position = 'absolute';
@@ -608,7 +608,7 @@ export function createGSAPFogLayer(fogContainer: Element, settings: any, layerIn
         width: ${totalWidth}px;
         height: ${layer.height}px;
         opacity: ${layer.opacity};
-        ${config.low_power ? '' : `filter: blur(${layer.blur}px);`}
+        filter: blur(${layer.blur}px);
         pointer-events: none;
         z-index: ${5 + layerIndex};
         overflow: visible;

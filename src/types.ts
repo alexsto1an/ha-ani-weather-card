@@ -359,9 +359,7 @@ export interface AnimatedWeatherCardConfig {
     /** The nightstand: red on black at night, as a bedside clock's night mode (on unless false); off, the sky stays under a veil in warm inks */
     night_red?: boolean;
     animate?: boolean;
-    /** Low-power mode for kiosks/tablets: defaults to 30 FPS (unless max_fps is set), skips CSS blur on clouds/fog, and caps WebGL pixel ratio at 1. */
-    low_power?: boolean;
-    /** Cap animation frame rate (e.g. 20 or 30) for low-power / kiosk devices; unset uses the display refresh rate (or 30 when low_power is true). */
+    /** Cap animation frame rate (10–60 fps) for low-power / kiosk devices; out-of-range or unset uses the display refresh rate. */
     max_fps?: number;
     auto_pause?: boolean;
     dev_mode?: boolean;

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Frame rate cap** (`max_fps`, `10`–`60` fps) for low-powered panels and kiosks, throttling GSAP and WebGL animations ([#50](https://github.com/alexsto1an/ha-ani-weather-card/issues/50)).
+
 ## [1.5.0] - 2026-12-01
 
 Season's greetings! 🎄 The card gets some holiday cheer in this one: fairy lights, a sleigh across the moon and fireworks for the new year, with more seasons through the year. They're off by default so you have to turn them on if you want them.

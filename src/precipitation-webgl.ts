@@ -164,8 +164,7 @@ export class PrecipitationSurface {
         this.side = side;
         const width = this.frameWidth = Math.max(1, widthPx + side * 2);
         const height = this.frameHeight = Math.max(1, heightPx + (this.spill ? FALLOUT_PX + SPILL_MARGIN : 0));
-        const maxDpr = this.card.hasAttribute('data-low-power') ? 1 : 2;
-        const ratio = Math.min(window.devicePixelRatio || 1, maxDpr, Math.sqrt(MAX_PIXELS / (width * height)),
+        const ratio = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(MAX_PIXELS / (width * height)),
             this.maxBufferSize / Math.max(width, height));
         canvas.style.left = `${-side}px`;
         canvas.style.width = `${width}px`;

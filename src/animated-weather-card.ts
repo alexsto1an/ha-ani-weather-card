@@ -112,21 +112,19 @@ const METRICS_ROW_SLACK_PX = 24;
 window.AnimatedWeatherCardGsap = gsap as unknown as GSAP;
 
 const GSAP_DEFAULT_FPS = 240;
-const LOW_POWER_DEFAULT_FPS = 30;
+const MIN_MAX_FPS = 10;
+const MAX_MAX_FPS = 60;
 const cardMaxFps = new Map<HTMLElement, number>();
 let fpsOverridden = false;
 
 function normalizeMaxFps(value: unknown): number | undefined {
+    if (value === undefined || value === null || value === '') return undefined;
     const n = typeof value === 'number' ? value : Number(value);
-    return Number.isFinite(n) && n > 0 ? n : undefined;
+    return Number.isFinite(n) && n >= MIN_MAX_FPS && n <= MAX_MAX_FPS ? Math.round(n) : undefined;
 }
 
-function resolveEffectiveMaxFps(config?: AnimatedWeatherCardConfig): number | undefined {
-    return normalizeMaxFps(config?.max_fps) ?? (config?.low_power ? LOW_POWER_DEFAULT_FPS : undefined);
-}
-
-function syncPerformanceAttrs(host: HTMLElement, config?: AnimatedWeatherCardConfig): void {
-    const fps = resolveEffectiveMaxFps(config);
+function syncGsapMaxFps(host: HTMLElement, maxFps?: number): void {
+    const fps = normalizeMaxFps(maxFps);
     if (fps !== undefined) cardMaxFps.set(host, fps);
     else cardMaxFps.delete(host);
 
@@ -146,8 +144,6 @@ function syncPerformanceAttrs(host: HTMLElement, config?: AnimatedWeatherCardCon
     if (cardEl) {
         if (fps !== undefined) cardEl.dataset.maxFps = String(fps);
         else delete cardEl.dataset.maxFps;
-        if (config?.low_power) cardEl.setAttribute('data-low-power', '');
-        else cardEl.removeAttribute('data-low-power');
     }
 }
 
@@ -637,7 +633,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         // Another weather waits for its own needle
         if (this.config?.entity !== config.entity) this.following = false;
         this.config = config;
-        if (this.isConnected) syncPerformanceAttrs(this, config);
+        if (this.isConnected) syncGsapMaxFps(this, config.max_fps);
         const unitsChanged = this.unitsView.set(config);
         this.markDev();
         this.applyTextSizes();
@@ -708,7 +704,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         this.style.position = 'relative';
         this.style.display = 'block';
         this.style.height = '100%';
-        syncPerformanceAttrs(this, this.config);
+        syncGsapMaxFps(this, this.config?.max_fps);
         this.shareSky();
         window.addEventListener(HOUR_EVENT, this.onNeedle);
         window.addEventListener(DEV_EVENT, this.devChanged);
@@ -854,10 +850,10 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         // The readings, in the list's order (readings.ts)
         const metrics = this.rowHtml(pressureTrend);
 
-        const maxFps = resolveEffectiveMaxFps(this.config);
+        const maxFps = normalizeMaxFps(this.config.max_fps);
         this.innerHTML = `
       <ha-card>
-        <div class="animated-weather-card no-transitions${this.surface === 'view' ? '' : ' loading'} ${colorPalette === 'theme' ? 'theme-colors' : ''}"${this.config.spill_particles !== false ? ' data-spill' : ''}${this.config.low_power ? ' data-low-power' : ''}${maxFps !== undefined ? ` data-max-fps="${maxFps}"` : ''}${compact ? ' data-variant="compact"' : ''} style="${escapeHtml(customColorStyles)}">
+        <div class="animated-weather-card no-transitions${this.surface === 'view' ? '' : ' loading'} ${colorPalette === 'theme' ? 'theme-colors' : ''}"${this.config.spill_particles !== false ? ' data-spill' : ''}${maxFps !== undefined ? ` data-max-fps="${maxFps}"` : ''}${compact ? ' data-variant="compact"' : ''} style="${escapeHtml(customColorStyles)}">
           <div class="sky" aria-hidden="true"></div>
           <div class="weather-skeleton" aria-hidden="true">
             <div class="skeleton-line"></div>
@@ -2149,7 +2145,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     }
 
     disconnectedCallback(): void {
-        syncPerformanceAttrs(this, undefined);
+        syncGsapMaxFps(this, undefined);
         this.placeView.stop();
         shareWeather(this);
         window.removeEventListener(HOUR_EVENT, this.onNeedle);

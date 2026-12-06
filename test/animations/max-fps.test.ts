@@ -44,9 +44,9 @@ describe('max_fps option', () => {
         expect(fpsSpy).toHaveBeenLastCalledWith(240);
     });
 
-    it('low_power defaults to 30 FPS, sets data-low-power, and allows max_fps override', () => {
+    it('ignores out-of-range max_fps values (< 10 or > 60) and leaves GSAP untouched', () => {
         const fpsSpy = vi.spyOn(gsap.ticker, 'fps');
-        (card as any).setConfig({ type: 'custom:animated-weather-card', entity: 'weather.home', low_power: true });
+        (card as any).setConfig({ type: 'custom:animated-weather-card', entity: 'weather.home', max_fps: 5 });
         document.body.appendChild(card);
         (card as any).hass = {
             states: { 'weather.home': { entity_id: 'weather.home', state: 'cloudy', attributes: { temperature: 20 } } },
@@ -55,14 +55,12 @@ describe('max_fps option', () => {
             localize: (k: string) => k,
         };
 
-        expect(fpsSpy).toHaveBeenCalledWith(30);
-        const inner = card.querySelector('.animated-weather-card') as HTMLElement | null;
-        expect(inner?.hasAttribute('data-low-power')).toBe(true);
-        expect(inner?.dataset.maxFps).toBe('30');
+        expect(fpsSpy).not.toHaveBeenCalled();
+        expect((card.querySelector('.animated-weather-card') as HTMLElement | null)?.dataset.maxFps).toBeUndefined();
 
-        (card as any).setConfig({ type: 'custom:animated-weather-card', entity: 'weather.home', low_power: true, max_fps: 20 });
-        expect(fpsSpy).toHaveBeenLastCalledWith(20);
-        expect(inner?.dataset.maxFps).toBe('20');
+        (card as any).setConfig({ type: 'custom:animated-weather-card', entity: 'weather.home', max_fps: 120 });
+        expect(fpsSpy).not.toHaveBeenCalled();
+        expect((card.querySelector('.animated-weather-card') as HTMLElement | null)?.dataset.maxFps).toBeUndefined();
     });
 
     it('throttles PrecipitationSurface.tick according to data-max-fps', () => {
