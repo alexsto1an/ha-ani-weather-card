@@ -706,6 +706,7 @@ The card can also show a sentence from any entity whose state is text: a text he
 
 - **The state is the one-line version.** Keep it to about 40 characters, so it fits a phone.
 - **A `note` attribute, if there is one, is the longer version.** The card shows it where there's room for two lines. Keep it to about 90 characters.
+- **A longer text is cut short.** A summary sensor's state can run to 250 characters. Where it's too long to show whole, the card shows as much as there's room for, up to four lines, and ends it with an ellipsis. The AI's notes are written to fit, so they're never cut.
 - **A `generated_at` attribute marks when it was written.** The card hides the note 3 hours later (`note_max_age`), so a note about this afternoon's rain isn't still up tonight. The AI's own notes do the same.
 
 With a note, from either source, the card asks the sections view for five rows. On a phone, that's room for the one-line version. With four, the note gives way.
@@ -934,7 +935,7 @@ sunset_hour: 19
 | `note_tone` | `snarky` | The note's voice: `snarky`, `calm`, `friendly` or `dry`. Serious weather always gets plain advice |
 | `note_ai_task_entity` | the default | The AI Task entity that writes it. Without it, the default from Settings → System → AI |
 | `note_calendar` | — | The calendar your hours out come from, or a list of them, for what to wear. The editor sets one; a list is set in YAML. Timed events count; all-day, cancelled and online ones don't. Only the times reach the AI |
-| `note_entity` | — | Show a note from an entity instead of the AI: a text helper, a template sensor or a summary sensor. Its state is the one-line version |
+| `note_entity` | — | Show a note from an entity instead of the AI: a text helper, a template sensor or a summary sensor. Its state is the one-line version; a text too long for the card is cut short with an ellipsis |
 | `note_attribute` | `note` | The entity's attribute with a longer version, shown where there's room for two lines |
 | `note_max_age` | `180` | Minutes after a note was written (an entity's `generated_at` attribute) that it's hidden. `0` keeps it up. An entity note without `generated_at` stays until the entity changes it |
 

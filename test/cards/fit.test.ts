@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { HEIGHT_STEPS, NOTE_FIT_STEPS } from '../../src/animated-weather-card';
+import { HEIGHT_STEPS, NOTE_FIT_STEPS, ENTITY_NOTE_FIT_STEPS } from '../../src/animated-weather-card';
 
 type Card = HTMLElement & { setConfig(config: object): void; hass: unknown; applySizeState(): void };
 
@@ -92,7 +92,7 @@ describe('the card steps down to the roomiest layout that fits', () => {
     let card: Card;
 
     /** Lay the card out in a frame from measured numbers: without a note, or with one from a table keyed height/note */
-    async function mount(frameHeight: number, withNote?: Record<string, Measure>, padding = 40, clampedLong = false): Promise<HTMLElement> {
+    async function mount(frameHeight: number, withNote?: Record<string, Measure>, padding = 40, clampedLong = false, clampedLine = false): Promise<HTMLElement> {
         vi.useFakeTimers();
         card = document.createElement('animated-weather-card') as Card;
         card.setConfig({
@@ -119,7 +119,10 @@ describe('the card steps down to the roomiest layout that fits', () => {
         const note = sky.querySelector('.weather-note') as HTMLElement | null;
         if (note) {
             Object.defineProperty(note, 'clientHeight', { configurable: true, get: () => sky.dataset.note === 'long' ? 80 : 20 });
-            Object.defineProperty(note, 'scrollHeight', { configurable: true, get: () => sky.dataset.note === 'long' && clampedLong ? 140 : (sky.dataset.note === 'long' ? 80 : 20) });
+            // Or too long for its one line's two as well: an integration's summary, one text for both lengths
+            Object.defineProperty(note, 'scrollHeight', { configurable: true, get: () => sky.dataset.note === 'long'
+                ? (clampedLong ? 140 : 80)
+                : sky.dataset.note === 'none' ? 0 : (clampedLine ? 140 : 20) });
         }
         card.applySizeState();
         return sky;
@@ -195,6 +198,28 @@ describe('the card steps down to the roomiest layout that fits', () => {
     it('shows a note whole or not at all: one its clamp would cut short gives way to the line', async () => {
         const sky = await mount(rows(6), PHONE_WITH_NOTE, 40, true);
         expect([sky.dataset.height, sky.dataset.note]).toEqual(['regular', 'line']);
+    });
+
+    it('shows an entity\'s note cut short where neither length fits whole, rather than not at all', async () => {
+        // The report: a weather integration's summary as the note, some 130 characters, never shown
+        const roomy = await mount(rows(6), PHONE_WITH_NOTE, 40, true, true);
+        expect([roomy.dataset.height, roomy.dataset.note]).toEqual(['regular', 'long']);
+        const phone = await mount(rows(5), PHONE_WITH_NOTE, 40, true, true);
+        expect([phone.dataset.height, phone.dataset.note]).toEqual(['snug', 'line']);
+        expect(roomy.dataset.noteCut).toBeUndefined();
+        // Four rows have no room for a note, cut or not
+        const four = await mount(rows(4), PHONE_WITH_NOTE, 40, true, true);
+        expect([four.dataset.height, four.dataset.note]).toEqual(['tight', 'none']);
+    });
+
+    it('tries an entity\'s note cut only after the whole ones at its size, and never cuts the card\'s own', () => {
+        expect(ENTITY_NOTE_FIT_STEPS.map(([height, note, cut]) => `${height}/${note}${cut ? `/${cut}` : ''}`)).toEqual([
+            'regular/long', 'close/long', 'regular/line',
+            'regular/long/cut', 'close/long/cut', 'regular/line/cut',
+            'snug/line', 'snug/line/cut', 'snug/line/one',
+            'regular/none', 'compact/none', 'short/none', 'tight/none', 'minimal/none',
+        ]);
+        expect(NOTE_FIT_STEPS.every(step => step.length === 2)).toBe(true);
     });
 
     it('has no note step without a note', async () => {

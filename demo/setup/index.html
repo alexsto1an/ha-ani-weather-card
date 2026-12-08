@@ -383,7 +383,7 @@ note_calendar: calendar.family</code></pre>
                     <p>Each note is one small request, about 1,000 tokens in and 60 out. With the settings above, a card on screen all day comes to about $0.20 a month.</p>
 
                     <h3 id="note-entity">From an entity instead</h3>
-                    <p>The card can also show a sentence from any entity whose state is text: a text helper, a template sensor, or a summary sensor from your weather integration, such as Pirate Weather's. Its state is the one-line version, a <code>note</code> attribute the longer one, and a <code>generated_at</code> attribute lets the card hide it three hours after it was written (<code>note_max_age</code>). An entity is used instead of the AI.</p>
+                    <p>The card can also show a sentence from any entity whose state is text: a text helper, a template sensor, or a summary sensor from your weather integration, such as Pirate Weather's. Its state is the one-line version (a text too long for the card is cut short with an ellipsis), a <code>note</code> attribute the longer one, and a <code>generated_at</code> attribute lets the card hide it three hours after it was written (<code>note_max_age</code>). An entity is used instead of the AI.</p>
                     <div class="code" data-lang="yaml">
                         <div class="code-bar"><span class="code-name">Card YAML</span><button type="button" class="copy"><span class="copy-icon" aria-hidden="true"></span><span class="copy-label">Copy</span></button></div>
                         <pre><code>type: custom:animated-weather-card

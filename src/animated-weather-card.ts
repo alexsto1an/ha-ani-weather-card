@@ -172,6 +172,29 @@ export const NOTE_FIT_STEPS: ReadonlyArray<readonly [string, 'long' | 'line' | '
 ];
 
 /**
+ * A note from an entity (note_entity) is whatever its owner wrote, a weather
+ * integration's summary of 200 characters say, and often one text for both
+ * lengths. So where neither length fits whole, it's shown cut short at its
+ * clamp, with an ellipsis, rather than not at all: the same steps, each
+ * tried again cut (the third element) once the whole ones at its size have
+ * been, and last on a single line (`one`, data-note-cut), which is what a
+ * phone's five rows have room for. The card's own notes are written to fit,
+ * and stay whole or nothing.
+ */
+export const ENTITY_NOTE_FIT_STEPS: ReadonlyArray<readonly [string, 'long' | 'line' | 'none', ('cut' | 'one')?]> = [
+    ['regular', 'long'],
+    ['close', 'long'],
+    ['regular', 'line'],
+    ['regular', 'long', 'cut'],
+    ['close', 'long', 'cut'],
+    ['regular', 'line', 'cut'],
+    ['snug', 'line'],
+    ['snug', 'line', 'cut'],
+    ['snug', 'line', 'one'],
+    ...HEIGHT_STEPS.map(height => [height, 'none'] as const),
+];
+
+/**
  * Options a card already drawn takes in place, its weather left going: the gestures (syncActionTarget) and the readings
  * with the options they replace (the row is drawn again, redrawRow). A new config that changes anything else draws the
  * card again and starts its weather (setConfig).
@@ -2355,17 +2378,23 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         const compact = card.dataset.variant === 'compact';
         const condition = compact ? card.querySelector('.weather-desc') as HTMLElement | null : null;
         const note = card.querySelector('.weather-note') as HTMLElement | null;
-        // A note is shown whole or not at all: one its clamp cuts short doesn't fit
+        // A note is shown whole or not at all: one its clamp cuts short doesn't fit,
+        // but for an entity's on the steps that show it cut (ENTITY_NOTE_FIT_STEPS)
+        let cut = false;
         const overflows = () => info.scrollHeight > info.clientHeight + 1
             || (!compact && !!hero && hero.scrollHeight > hero.clientHeight + 1)
             || (!!condition && condition.scrollWidth > condition.clientWidth + 1)
-            || (!!note && !note.hidden && note.scrollHeight > note.clientHeight + 1);
+            || (!cut && !!note && !note.hidden && note.scrollHeight > note.clientHeight + 1);
         const noted = !!note && !note.hidden;
-        const steps: ReadonlyArray<readonly [string, string | undefined]> = noted ? NOTE_FIT_STEPS : HEIGHT_STEPS.map(h => [h, undefined] as const);
-        const apply = ([height, length]: readonly [string, string | undefined]) => {
+        const steps: ReadonlyArray<readonly [string, string | undefined, ('cut' | 'one')?]> = !noted ? HEIGHT_STEPS.map(h => [h, undefined] as const)
+            : this.config?.note_entity ? ENTITY_NOTE_FIT_STEPS : NOTE_FIT_STEPS;
+        const apply = ([height, length, short]: readonly [string, string | undefined, ('cut' | 'one')?]) => {
             card.dataset.height = height;
             if (length) card.dataset.note = length;
             else delete card.dataset.note;
+            cut = !!short;
+            if (short === 'one') card.dataset.noteCut = short;
+            else delete card.dataset.noteCut;
         };
         // The forecast's levels (chips, icons, the row, the turning line's line) give way before the
         // card's own steps: before its last level no step goes past compact, so the temperature never pays
