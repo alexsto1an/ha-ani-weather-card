@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Frame rate cap** (`max_fps`, `10`–`60` fps) for low-powered panels and kiosks, throttling GSAP and WebGL animations ([#50](https://github.com/alexsto1an/ha-ani-weather-card/issues/50)).
 - **Background-only mode** (`background_only: true`) to render only the sky and weather animations without foreground text, readings or tap action.
 
+### Fixed
+
+- **Planes on top of each other.** Where several aircraft fly at about the same altitude, as light aircraft do round a small airfield, they crossed the card in a pile with their tags over one another. A plane that would run into another at its height now flies just above or below it, in the nearest free lane, the higher of the two still the higher, so each can be read while it's overhead. Planes at different heights fly where they did. On a card too low for a second lane, the compact strip say, it waits at the edge until it can cross clear, and isn't flown if that takes more than half a minute (longer at a slower `plane_speed`) ([#48](https://github.com/alexsto1an/ha-ani-weather-card/issues/48)).
+
 ## [1.5.0] - 2026-12-01
 
 Season's greetings! 🎄 The card gets some holiday cheer in this one: fairy lights, a sleigh across the moon and fireworks for the new year, with more seasons through the year. They're off by default so you have to turn them on if you want them.

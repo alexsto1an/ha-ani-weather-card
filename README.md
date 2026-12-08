@@ -1137,6 +1137,7 @@ Planes only fly in a few cases:
 - Planes on the ground wait until they take off.
 - Flights that arrive while the card is paused are skipped.
 - At most three planes cross at once.
+- Planes at the same height keep clear of each other, tags included: the later one flies just above or below, in the nearest free lane. On a card too low for a second lane it waits at the card's edge until it can cross behind the one ahead, and isn't flown if that takes more than half a minute, or longer at a slower `plane_speed`.
 - Flightradar24 limits how often the integration can ask it. When it does, the integration pauses for up to 15 minutes and Home Assistant's log says `rate limited (HTTP 429)`, so no new flights arrive. Set the integration's scan interval to 20–60 seconds, as [its own README](https://github.com/AlexandrErohin/home-assistant-flightradar24#notes) advises. A shorter interval, a bigger radius, or several Flightradar24 entries on one internet connection make it happen more often.
 - On a manual install, `animated-weather-card-planes.js` has to sit next to `animated-weather-card.js`. The browser console says so if it can't load.
 

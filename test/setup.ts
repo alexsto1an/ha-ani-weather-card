@@ -19,6 +19,8 @@ export interface FakeTimeline {
     pause: () => FakeTimeline;
     resume: () => FakeTimeline;
     progress: (value?: number) => FakeTimeline | number;
+    /** Seconds since it was made, on the test's clock (fake timers move it) */
+    time: () => number;
     timeScale: (value?: number) => FakeTimeline | number;
     kill: () => void;
 }
@@ -26,8 +28,10 @@ export interface FakeTimeline {
 /** Build a stand-in `window.AnimatedWeatherCardGsap` that records calls without doing real work. */
 export function installGsapStub(): void {
     const timelineFactory = (vars: Record<string, any> = {}): FakeTimeline => {
+        const made = Date.now();
         const tl: FakeTimeline = {
             vars,
+            time: vi.fn(() => (Date.now() - made) / 1000),
             to: vi.fn(() => tl),
             fromTo: vi.fn(() => tl),
             set: vi.fn(() => tl),

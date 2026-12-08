@@ -589,6 +589,8 @@ export interface GSAPTimeline {
     isActive(): boolean;
     progress(): number;
     progress(value: number): GSAPTimeline;
+    /** Seconds played so far */
+    time(): number;
     duration(): number;
     duration(value: number): GSAPTimeline;
     totalDuration(): number;

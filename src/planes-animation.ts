@@ -63,6 +63,43 @@ const OFFSCREEN_MARGIN_PX = 110;
 /** Gap between the plane and its tag. */
 const LABEL_GAP_PX = 6;
 const FADE_SEC = 1.5;
+/**
+ * Two planes at one height keep this far apart, tags included, for as long as
+ * both are over the card. A plane that would come closer flies just above or
+ * below instead, in the nearest free lane, so it's seen when it's overhead.
+ * Only where the sky has no free lane does it wait at the edge.
+ */
+const LANE_GAP_PX = 14;
+/** Between a plane's lane and the one it takes beside it. */
+const LANE_SPACE_PX = 4;
+/** How many lanes above or below a plane may take. */
+const LANE_STEPS = 8;
+/** The band planFlyover keeps planes in, as percent of the card's height: a plane that changes lane stays in it. */
+const SKY_BAND_TOP = 3;
+const SKY_BAND_BOTTOM = 40;
+/** Planes whose heights come within this of each other share a lane. */
+const LANE_MARGIN_PX = 2;
+/** A plane waits no longer than this for its lane at the usual pace (longer at a slower plane_speed, as every crossing is); past it, it isn't flown, as past the most at once. */
+export const LANE_HOLD_MAX_SEC = 30;
+/** How finely a wait is looked for. */
+const LANE_HOLD_STEP_SEC = 0.5;
+/** Two crossings are compared this often at most, and no further apart than this many px of either's way. */
+const LANE_LOOK_STEP_SEC = 0.25;
+const LANE_LOOK_STEP_PX = 3;
+/** The card counts this far past its edges, so two planes never share an edge for a moment between two looks. */
+const LANE_EDGE_PX = 7;
+
+/** A plane's way across, with its tag: where it's drawn from its left edge, at what height, and how fast. */
+interface Lane {
+    top: number;
+    bottom: number;
+    startX: number;
+    /** Px per second, negative westbound */
+    speed: number;
+    /** The plane and its tag, from the plane's left edge */
+    width: number;
+    durationSec: number;
+}
 
 export class PlanesAnimation extends BaseAnimation {
     public readonly animationType = 'planes';
@@ -70,6 +107,8 @@ export class PlanesAnimation extends BaseAnimation {
     public readonly containerSelector = undefined;
 
     private timelines = new Map<HTMLElement, GSAPTimeline>();
+    /** Each flying plane's way across, for the planes that come after it */
+    private lanes = new Map<HTMLElement, Lane>();
 
     constructor(
         element: HTMLElement,
@@ -106,6 +145,7 @@ export class PlanesAnimation extends BaseAnimation {
     protected async onStop(): Promise<void> {
         this.timelines.forEach(tl => tl.kill());
         this.timelines.clear();
+        this.lanes.clear();
 
         const layer = this.element.querySelector(this.layerSelector);
         layer?.querySelectorAll('.plane-gsap').forEach(p => {
@@ -141,7 +181,64 @@ export class PlanesAnimation extends BaseAnimation {
         return clearX;
     }
 
-    private launch(flight: FlightInfo, options: FlyoverOptions): boolean {
+    /**
+     * How long a plane has to wait at the edge, in seconds, so that it never
+     * comes within LANE_GAP_PX of a plane already flying at its height while
+     * both are over the card: 0 when its lane is free, Infinity when no wait
+     * up to `maxSec` frees it. Each flying plane is where its timeline has
+     * it, so a pause holds the answer.
+     */
+    private laneHold(mine: Lane, layerWidth: number, maxSec: number): number {
+        const others = [...this.lanes].filter(([, lane]) =>
+            lane.top < mine.bottom + LANE_MARGIN_PX && mine.top < lane.bottom + LANE_MARGIN_PX)
+            .map(([plane, lane]) => ({ lane, flown: this.timelines.get(plane)?.time() ?? 0 }));
+        if (!others.length) return 0;
+        // The part of a plane and its tag that's over the card, or null
+        const span = (lane: Lane, sec: number): [number, number] | null => {
+            const left = Math.max(-LANE_EDGE_PX, lane.startX + lane.speed * sec);
+            const right = Math.min(layerWidth + LANE_EDGE_PX, lane.startX + lane.speed * sec + lane.width);
+            return right > left ? [left, right] : null;
+        };
+        const clear = (wait: number) => others.every(({ lane, flown }) => {
+            const until = Math.min(lane.durationSec - flown, wait + mine.durationSec);
+            const step = Math.min(LANE_LOOK_STEP_SEC, LANE_LOOK_STEP_PX / Math.max(Math.abs(lane.speed), Math.abs(mine.speed), 1));
+            for (let sec = wait; sec <= until; sec += step) {
+                const theirs = span(lane, flown + sec);
+                const ours = span(mine, sec - wait);
+                if (theirs && ours && theirs[0] < ours[1] + LANE_GAP_PX && ours[0] < theirs[1] + LANE_GAP_PX) return false;
+            }
+            return true;
+        });
+        for (let wait = 0; wait <= maxSec; wait += LANE_HOLD_STEP_SEC) {
+            if (clear(wait)) return wait;
+        }
+        return Infinity;
+    }
+
+    /**
+     * How far up or down (px) a plane moves to cross clear of the planes at
+     * its height: 0 when its own lane is free, else to the nearest free lane,
+     * staying in the sky's band; null when there's none. Between a lane above
+     * and one below as near, it takes the side it's already on of the plane
+     * in its way, so the higher of two stays the higher.
+     */
+    private freeLane(mine: Lane, layerWidth: number, minY: number, maxY: number): number | null {
+        if (this.laneHold(mine, layerWidth, 0) === 0) return 0;
+        const inTheWay = [...this.lanes.values()].filter(lane =>
+            lane.top < mine.bottom + LANE_MARGIN_PX && mine.top < lane.bottom + LANE_MARGIN_PX);
+        const upFirst = inTheWay.every(lane => mine.top <= lane.top);
+        const step = mine.bottom - mine.top + LANE_SPACE_PX;
+        for (let n = 1; n <= LANE_STEPS; n++) {
+            for (const side of upFirst ? [-1, 1] : [1, -1]) {
+                const by = side * n * step;
+                if (mine.top + by < minY || mine.top + by > maxY) continue;
+                if (this.laneHold({ ...mine, top: mine.top + by, bottom: mine.bottom + by }, layerWidth, 0) === 0) return by;
+            }
+        }
+        return null;
+    }
+
+    private launch(flight: FlightInfo, options: FlyoverOptions, waitedSec = 0): boolean {
         // Staggered launches can land after a pause or stop; drop them.
         if (this.state !== AnimationLifecycleState.ACTIVE || !window.AnimatedWeatherCardGsap) return false;
         if (this.particles.length >= MAX_CONCURRENT_PLANES) {
@@ -213,24 +310,62 @@ export class PlanesAnimation extends BaseAnimation {
         // helicopter flies with its nose down.
         const pitch = (FORWARD_PITCH_DEG[family] ?? 0) * plan.direction;
         window.AnimatedWeatherCardGsap.set(body, { scaleX: plan.direction, rotation: plan.tiltDeg + pitch });
-        window.AnimatedWeatherCardGsap.set(plane, {
-            x: startX,
-            y: (plan.startYPercent / 100) * layerHeight,
-            opacity: 0,
-        });
-
+        plane.style.opacity = '0';
         layer.appendChild(plane);
-        this.addParticle(plane);
         // A long city route on a narrow card flies as airport codes ("LIS → CDG"), which reach open sky sooner
         if (routeEl && routeEl.offsetWidth > layerWidth * ROUTE_MAX_SHARE) {
             const short = routeOf(flight, true);
             if (short) routeEl.textContent = short;
         }
 
+        // Its way across, tag and all. Another plane at its height may be on
+        // it: this one then flies the nearest free lane above or below, and
+        // where the sky has none, waits at the edge until it can cross clear.
+        const labelWidth = label ? label.offsetWidth || 72 : 0;
+        const labelHalf = label ? Math.max(LABEL_HEIGHT_PX, label.offsetHeight) / 2 : 0;
+        const ys = [plan.startYPercent, plan.endYPercent].map(p => (p / 100) * layerHeight);
+        const mid = planeHeight * drawing.midTop / 100;
+        const lane: Lane = {
+            top: Math.min(...ys) + Math.min(0, mid - labelHalf),
+            bottom: Math.max(...ys) + Math.max(planeHeight, mid + labelHalf),
+            startX,
+            speed: (endX - startX) / plan.durationSec,
+            width: planeWidth + (label ? LABEL_GAP_PX + labelWidth : 0),
+            durationSec: plan.durationSec,
+        };
+        const bandTop = (SKY_BAND_TOP / 100) * layerHeight;
+        const bandBottom = (SKY_BAND_BOTTOM / 100) * layerHeight;
+        const by = this.freeLane(lane, layerWidth, bandTop + (lane.top - Math.min(...ys)), bandBottom - (Math.max(...ys) - lane.top));
+        if (by) {
+            lane.top += by;
+            lane.bottom += by;
+            plan.startYPercent += (by / layerHeight) * 100;
+            plan.endYPercent += (by / layerHeight) * 100;
+        }
+        const holdMax = LANE_HOLD_MAX_SEC / planeSpeed(options.speed);
+        const hold = by === null ? this.laneHold(lane, layerWidth, holdMax) : 0;
+        if (hold > 0) {
+            plane.remove();
+            if (waitedSec + hold > holdMax) {
+                devLog(this.config.devMode, `Skipping fly-over for ${flight.id}: its lane stays taken`);
+                return false;
+            }
+            this.addTimeout(window.setTimeout(() => this.launch(flight, options, waitedSec + hold), hold * 1000));
+            return false;
+        }
+        this.addParticle(plane);
+        this.lanes.set(plane, lane);
+        window.AnimatedWeatherCardGsap.set(plane, {
+            x: startX,
+            y: (plan.startYPercent / 100) * layerHeight,
+            opacity: 0,
+        });
+
         const fade = Math.min(FADE_SEC, plan.durationSec / 4);
         const tl = window.AnimatedWeatherCardGsap.timeline({
             onComplete: () => {
                 this.timelines.delete(plane);
+                this.lanes.delete(plane);
                 plane.remove();
                 this.removeParticle(plane);
             },
@@ -261,7 +396,6 @@ export class PlanesAnimation extends BaseAnimation {
         // whichever hero lines sit at its height (measured, so a short "16°"
         // frees the sky early and a long location name keeps it later).
         if (label) {
-            const labelWidth = label.offsetWidth || 72;
             // The tag always sits on the open-sky side (right) of the plane:
             // ahead of the nose eastbound, behind the tail westbound.
             const labelLeft = planeWidth + LABEL_GAP_PX;
