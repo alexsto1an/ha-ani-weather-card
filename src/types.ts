@@ -359,6 +359,8 @@ export interface AnimatedWeatherCardConfig {
     /** The nightstand: red on black at night, as a bedside clock's night mode (on unless false); off, the sky stays under a veil in warm inks */
     night_red?: boolean;
     animate?: boolean;
+    /** Cap animation frame rate (10–60 fps) for low-power / kiosk devices; out-of-range or unset uses the display refresh rate. */
+    max_fps?: number;
     auto_pause?: boolean;
     dev_mode?: boolean;
     disable_lightning_shake?: boolean;

@@ -90,6 +90,7 @@ export class PrecipitationSurface {
     private readonly maxBufferSize: number;
     private readonly batches: WebGLParticles[] = [];
     private frameId = 0;
+    private lastDrawTime = 0;
     private side = -1;
     private frameWidth = 0;
     private frameHeight = 0;
@@ -203,6 +204,12 @@ export class PrecipitationSurface {
 
     private readonly tick = (now: number): void => {
         this.frameId = 0;
+        const maxFps = Number(this.card.dataset.maxFps) || 0;
+        if (maxFps > 0 && this.lastDrawTime > 0 && now - this.lastDrawTime < 1000 / maxFps - 2) {
+            this.schedule();
+            return;
+        }
+        this.lastDrawTime = now;
         this.draw(now);
         this.schedule();
     };
