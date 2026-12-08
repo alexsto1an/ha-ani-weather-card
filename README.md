@@ -1113,7 +1113,8 @@ The card is loaded twice, usually once from the Marketplace (`/local/community/`
 Check these, in order:
 
 1. Reduced motion is on in your system settings.
-2. `animate` is `false`.
+2. On Android, animations are turned off for developers: Settings → System → Developer options → **Animator duration scale** set to **Animation off**. The Companion app and Chrome read that as reduced motion, though the accessibility switch says otherwise. Set it to **1x**, then close the app and open it again.
+3. `animate` is `false`.
 
 **The settings panel stays empty**
 `animated-weather-card-editor.js` must be in the same folder as `animated-weather-card.js`.
