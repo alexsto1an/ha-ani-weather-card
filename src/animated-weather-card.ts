@@ -344,11 +344,12 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         return this.surface !== 'card' || !!this.config?.show_forecast || this.config?.layout === 'nightstand';
     }
 
-    /** The forecast bundle has something to draw here */
+    /** The sky and the weather alone, with no text (background_only); not the forecast card */
     private backgroundOnly(): boolean {
         return this.surface !== 'forecast' && !!this.config?.background_only;
     }
 
+    /** The forecast bundle has something to draw here */
     private extrasWanted(): boolean {
         if (this.backgroundOnly()) return false;
         return this.forecastOn() || this.following || !!this.config?.show_clock || !!this.config?.show_date || this.heroClock();
