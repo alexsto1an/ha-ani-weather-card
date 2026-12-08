@@ -10,6 +10,7 @@ import { readActions } from './actions';
 import { mountActionsEditor, updateActionsEditor } from './action-editor';
 import { GRAPH_OPTIONS, METRIC_OPTIONS } from './config-editor';
 import { getConfigEditorStyles } from './styles/editor';
+import { LIGHT_SEASONS, seasonalOf, type Season } from './seasons';
 import { FORECAST_TABLE, type RowContext } from './editor-rows';
 import { allSaid, allSwitch, bindSeg, bindSelect, bindSize, bindUnits, sizeRows, unitRows, picker, raf, row, section, select, seg, storeAll, storedAll, sw, syncRows } from './editor-kit';
 
@@ -98,6 +99,8 @@ export class AnimatedForecastCardEditor extends HTMLElement {
                   sizeRows('forecast_size', 'Text size', c.forecast_size, 'The hours, their figures and the days. Small and Large are relative to the card\'s own size; Custom is the figures\' exact size in px'),
                   row('weather_effects', sw('weather_effects', 'Weather', !!c.weather_effects, 'Rain, snow, fog, wind and lightning behind the forecast, going to the hour you drag to')),
                   row('use_webgl', sw('use_webgl', 'WebGL (experimental)', c.use_webgl === true, 'Draw supported effects with WebGL when hardware acceleration is available')),
+                  row('seasonal', select('seasonal', 'Seasonal lights', 'A string of lights along the card\'s top edge, lit from dusk to dawn: at Christmas (1 December to 6 January) and round Halloween, or always')),
+                  row('seasonal_lights_style', select('seasonal_lights_style', 'Their colors', 'Warm white at Christmas and orange at Halloween, or each bulb its own')),
               ].join(''))}
               ${section('units', ['units', 'Units'], unitRows(false))}
               ${section('sky', ['place', 'Sun and place'], [
@@ -145,6 +148,18 @@ export class AnimatedForecastCardEditor extends HTMLElement {
         onSwitch('dev_mode', checked => ({ dev_mode: checked || undefined }));
         bindSelect(this, 'forecast_metric', METRIC_OPTIONS, c.forecast_metric ?? 'temp', v => this._update({ forecast_metric: v === 'temp' ? undefined : v as ForecastCardConfig['forecast_metric'] }));
         bindSelect(this, 'forecast_graph', GRAPH_OPTIONS, c.forecast_graph ?? 'line', v => this._update({ forecast_graph: v === 'line' ? undefined : v as ForecastCardConfig['forecast_graph'] }));
+        // The season's lights along the top edge: off unless set, and the two seasons that string them
+        const lit = seasonalOf(c.seasonal);
+        bindSelect(this, 'seasonal', [
+            { value: 'off', label: 'Off' },
+            { value: 'auto', label: 'Follow the calendar' },
+            { value: 'christmas', label: 'Christmas, always' },
+            { value: 'halloween', label: 'Halloween, always' },
+        ], lit === 'auto' || LIGHT_SEASONS.includes(lit as Season) ? lit : 'off', v => this._update({ seasonal: v === 'off' ? undefined : v as ForecastCardConfig['seasonal'] }));
+        bindSelect(this, 'seasonal_lights_style', [
+            { value: 'warm', label: 'Warm white' },
+            { value: 'multi', label: 'Colors' },
+        ], c.seasonal_lights_style === 'multi' ? 'multi' : 'warm', v => this._update({ seasonal_lights_style: v === 'multi' ? 'multi' : undefined }));
         bindUnits(this, c, false, patch => this._update(patch as Partial<ForecastCardConfig>));
         bindSize(this, 'forecast_size', c.forecast_size, TEXT_BASE_PX.forecast_size, false, size => this._update({ forecast_size: size }));
         // The usual counts, and any other YAML set (0 to 10), so the select shows what the card does

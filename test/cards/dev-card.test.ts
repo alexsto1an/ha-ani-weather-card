@@ -333,8 +333,11 @@ describe('the dev card\'s world', () => {
 
     it('shows a season on every card it drives, whatever the date and the card\'s own option, and flies it on the button', async () => {
         const seasons: { updates: string[][]; shown: number; named: unknown[] }[] = [];
+        let forecastShown = 0;
         (window as unknown as { AnimatedWeatherCardSeasons?: unknown }).AnimatedWeatherCardSeasons = {
-            attach: (host: { config(): { seasonal?: unknown } | undefined }) => {
+            attach: (host: { element: HTMLElement; config(): { seasonal?: unknown } | undefined }) => {
+                // The forecast card strings the season's lights too; this test follows the weather card's
+                if (host.element.localName !== 'animated-weather-card') return { update() {}, pause() {}, resume() {}, destroy() {}, show: () => { forecastShown++; } };
                 const made = { updates: [] as string[][], shown: 0, named: [] as unknown[] };
                 seasons.push(made);
                 return {
@@ -354,12 +357,14 @@ describe('the dev card\'s world', () => {
             expect(seasons).toHaveLength(0);
             world.set({ season: 'halloween' });
             await until(() => seasons.length > 0);
-            // The weather card alone, as the season set by name on it
+            // The weather card's, as the season set by name on it
             expect(seasons).toHaveLength(1);
             expect(seasons[0].updates.at(-1)).toEqual(['halloween']);
             expect(seasons[0].named.at(-1)).toBe('halloween');
             world.flySeason();
             expect(seasons[0].shown).toBe(1);
+            // Nothing of a season flies over the forecast card
+            expect(forecastShown).toBe(0);
             // Another season, on the same card
             world.set({ season: 'christmas' });
             await until(() => seasons.at(-1)!.updates.at(-1)?.[0] === 'christmas');

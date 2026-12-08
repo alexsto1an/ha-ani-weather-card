@@ -70,7 +70,7 @@ import type { ForecastExtras, ForecastHost, Surface } from './forecast-host';
 import { HOUR_EVENT, type HourLink } from './hour-link';
 import { clearStarsFromWords, drawNight, showStars, starCount, wordBoxes } from './stars-animation';
 import { cardNow, cardDate } from './clock';
-import { dateParts, leafSeason, seasonalOf, seasonsOn, type SeasonEffect, type SeasonPlace, type SeasonsOverlay } from './seasons';
+import { LIGHT_SEASONS, dateParts, leafSeason, seasonalOf, seasonsOn, type SeasonEffect, type SeasonPlace, type SeasonsOverlay } from './seasons';
 import { AnimatedWeatherDevCard, DEV_ENTITY, DEV_EVENT, devBase, devCards, devMarked, devOffset, devSeason, devSee, loadDevWorld, type DevCard, type DevConfig } from './dev-link';
 
 registerSkyProperties();
@@ -335,7 +335,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         this.markDev();
         if (this.homeHass && this.isConnected) this.hass = this.homeHass;
         // The dev card's season, picked or let go
-        if (this.isConnected && this.surface === 'card' && (this.seasonTimer || devSeason(this.config))) this.syncSeasons();
+        if (this.isConnected && this.surface !== 'view' && (this.seasonTimer || devSeason(this.config))) this.syncSeasons();
         const offset = devOffset();
         if (offset === this.devClock) return;
         this.devClock = offset;
@@ -1898,20 +1898,21 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     }
 
     /**
-     * The season's effects, on the weather card alone: with `seasonal` on, the calendar where the card is says which
+     * The season's effects, on the weather card: with `seasonal` on, the calendar where the card is says which
      * season runs, and the seasons bundle (animated-weather-card-seasons.js) is fetched the first time one does.
+     * The forecast card strings the season's lights and nothing else (LIGHT_SEASONS, seasonConfig); the view has none.
      * Called when the weather starts, each minute after, and when the dev card moves the clock.
      */
     private syncSeasons(): void {
         this.syncLeaves();
-        const mode = this.surface === 'card' ? seasonalOf(this.seasonConfig()?.seasonal) : 'off';
+        const mode = this.surface === 'view' ? 'off' : seasonalOf(this.seasonConfig()?.seasonal);
         // The aurora is its sensor's to turn on, with or without the seasons
         const watched = this.surface === 'card' && (!!this.config?.aurora_entity || devSeason(this.config) === 'aurora');
         if ((mode === 'off' && !watched) || !this.isConnected) { this.stopSeasons(); return; }
         this.seasonTimer ??= setInterval(() => this.syncSeasons(), 60_000);
         const date = this.seasonDate();
         const place = this.seasonPlace();
-        const on: SeasonEffect[] = seasonsOn(mode, date, place);
+        const on: SeasonEffect[] = seasonsOn(mode, date, place).filter(s => this.surface === 'card' || LIGHT_SEASONS.includes(s));
         if (watched && this.auroraStrength() > 0) on.push('aurora');
         if (!on.length) { this.seasons?.update([]); return; }
         const views = window.AnimatedWeatherCardSeasons;
@@ -2002,12 +2003,15 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     /** The card's options as its season reads them: with the dev card's season in place of the card's own, where it shows one */
     private seasonConfig(): AnimatedWeatherCardConfig | undefined {
         const season = seasonalOf(devSeason(this.config));
-        return season === 'off' || !this.config ? this.config : { ...this.config, seasonal: season };
+        const config = season === 'off' || !this.config ? this.config : { ...this.config, seasonal: season };
+        // The forecast card has the lights alone: no snow along its foot, and nothing in its sky
+        return config && this.surface === 'forecast' ? { ...config, seasonal_snow: false, seasonal_flyovers: false, seasonal_sky: false } : config;
     }
 
     /** The dev card's button: what the season flies or fires, now */
     flySeason(): void {
-        this.seasons?.show?.();
+        // The forecast card has the lights alone: nothing of its season flies
+        if (this.surface === 'card') this.seasons?.show?.();
     }
 
     /** The calendar where the card is: the place's time zone, else Home Assistant's as the profile has it, else the device's */

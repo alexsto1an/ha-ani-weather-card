@@ -180,7 +180,7 @@ describe('the forecast card\'s and the tracker\'s rows', () => {
                 Object.keys(table.rows).filter(id => rowShown(id, config as never, x, pinned, table));
             expect(shown(fresh, basic)).toEqual(basics);
             expect(Object.keys(table.sections).filter(s => sectionShown(table.sections[s], fresh as never, basic, new Set(), table))).toHaveLength(1);
-            const configured = name === 'the forecast card' ? { weather_effects: true } : fresh;
+            const configured = name === 'the forecast card' ? { weather_effects: true, seasonal: 'auto' } : { seasonal: 'auto' };
             const all = shown(configured, { ...basic, all: true, place: true });
             // A custom size's field waits for a custom size
             for (const id of Object.keys(table.rows)) if (!id.endsWith('_custom')) expect(all, id).toContain(id);
@@ -188,7 +188,7 @@ describe('the forecast card\'s and the tracker\'s rows', () => {
             for (const key of keysOf(table)) {
                 const d = table.defaults[key];
                 const value = typeof d === 'boolean' ? !d : typeof d === 'number' ? d + 1 : key.endsWith('_action') ? { action: 'navigate', navigation_path: '/x' }
-                    : key === 'color_palette' ? 'theme' : key === 'direction' ? 'right_to_left' : key === 'forecast_metric' ? 'chance' : key === 'forecast_graph' ? 'bars' : key === 'forecast_size' ? 'large'
+                    : key === 'color_palette' ? 'theme' : key === 'seasonal' ? 'auto' : key === 'direction' ? 'right_to_left' : key === 'forecast_metric' ? 'chance' : key === 'forecast_graph' ? 'bars' : key === 'forecast_size' ? 'large'
                     : key === 'latitude' || key === 'longitude' ? 10 : `${key}.x`;
                 const config = { [key]: value };
                 const rows = Object.keys(table.rows).filter(id => table.rows[id].keys.includes(key) && rowChanged(id, config as never, table));

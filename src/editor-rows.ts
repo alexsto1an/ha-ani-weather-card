@@ -304,7 +304,7 @@ export function sectionShown<C = Config>(ids: readonly string[], config: C, x: R
 /** What the forecast card does when an option is left out */
 export const FORECAST_DEFAULTS: Readonly<Record<string, unknown>> = {
     compact: false, color_palette: 'default', show_hours: true, show_summary: true, forecast_days: 7, forecast_metric: 'temp', show_chips: true, forecast_graph: 'line',
-    weather_effects: false, use_webgl: false, sun_entity: 'sun.sun', dev_mode: false,
+    weather_effects: false, use_webgl: false, sun_entity: 'sun.sun', dev_mode: false, seasonal: 'off', seasonal_lights_style: 'warm',
 };
 
 const strip = (c: Config) => !!c.compact;
@@ -329,6 +329,9 @@ export const FORECAST_TABLE: RowTable = {
         wind_speed_unit: { tier: 'all', keys: ['wind_speed_unit'] },
         weather_effects: { tier: 'all', keys: ['weather_effects'] },
         use_webgl: { tier: 'all', keys: ['use_webgl'], when: c => c.weather_effects === true },
+        // The season's lights along the top edge, all the forecast card shows of a season; the strip has none
+        seasonal: { tier: 'all', keys: ['seasonal'], when: c => !strip(c), changed: c => seasonalOf(c.seasonal) !== 'off' },
+        seasonal_lights_style: { tier: 'all', keys: ['seasonal_lights_style'], when: c => !strip(c) && seasonalOn(c) },
         sun_entity: { tier: 'all', keys: ['sun_entity'] },
         another_place: { tier: 'all', keys: ['latitude', 'longitude', 'time_zone'] },
         place_fields: { tier: 'all', keys: ['latitude', 'longitude', 'time_zone'], when: (_, x) => x.place },
@@ -338,7 +341,7 @@ export const FORECAST_TABLE: RowTable = {
     },
     sections: {
         forecast: ['entity', 'layout', 'color_palette', 'forecast_metric'],
-        shows: ['show_summary', 'show_hours', 'forecast_days', 'show_chips', 'forecast_graph', 'forecast_size', 'forecast_size_custom', 'weather_effects', 'use_webgl'],
+        shows: ['show_summary', 'show_hours', 'forecast_days', 'show_chips', 'forecast_graph', 'forecast_size', 'forecast_size_custom', 'weather_effects', 'use_webgl', 'seasonal', 'seasonal_lights_style'],
         units: ['temperature_unit', 'wind_speed_unit'],
         sky: ['sun_entity', 'another_place', 'place_fields'],
         interactions: ['actions'],
@@ -355,11 +358,12 @@ export interface TrackerOptions {
     sun_entity?: string; compact?: boolean; color_palette?: string; title?: string; show_header?: boolean; show_details?: boolean; daylight_delta?: string;
     moon_entity?: string; weather_entity?: string; direction?: string; animate?: boolean; latitude?: number | string; longitude?: number | string;
     time_zone?: string; tap_action?: unknown; hold_action?: unknown; double_tap_action?: unknown; dev_mode?: boolean;
+    seasonal?: unknown; seasonal_lights_style?: string;
 }
 
 /** What the tracker does when an option is left out */
 export const TRACKER_DEFAULTS: Readonly<Record<string, unknown>> = {
-    compact: false, color_palette: 'default', show_header: true, show_details: true, daylight_delta: 'day', direction: 'auto', animate: true, dev_mode: false,
+    compact: false, color_palette: 'default', show_header: true, show_details: true, daylight_delta: 'day', direction: 'auto', animate: true, dev_mode: false, seasonal: 'off', seasonal_lights_style: 'warm',
 };
 
 /** The compact tracker has no title and no details */
@@ -378,6 +382,9 @@ export const TRACKER_TABLE: RowTable<TrackerOptions> = {
         daylight_delta: { tier: 'all', keys: ['daylight_delta'], when: c => c.show_header !== false || (full(c) && c.show_details !== false) },
         direction: { tier: 'all', keys: ['direction'] },
         animate: { tier: 'all', keys: ['animate'] },
+        // The season's lights along the top edge; the compact tracker has none
+        seasonal: { tier: 'all', keys: ['seasonal'], when: full, changed: c => seasonalOf(c.seasonal) !== 'off' },
+        seasonal_lights_style: { tier: 'all', keys: ['seasonal_lights_style'], when: c => full(c) && seasonalOf(c.seasonal) !== 'off' },
         weather_entity: { tier: 'all', keys: ['weather_entity'] },
         another_place: { tier: 'all', keys: ['latitude', 'longitude', 'time_zone'] },
         place_fields: { tier: 'all', keys: ['latitude', 'longitude', 'time_zone'], when: (_, x) => x.place },
@@ -387,7 +394,7 @@ export const TRACKER_TABLE: RowTable<TrackerOptions> = {
     },
     sections: {
         sun: ['sun_entity', 'layout', 'color_palette'],
-        shows: ['title', 'show_header', 'show_details', 'daylight_delta', 'moon_entity', 'direction', 'animate'],
+        shows: ['title', 'show_header', 'show_details', 'daylight_delta', 'moon_entity', 'direction', 'animate', 'seasonal', 'seasonal_lights_style'],
         sky: ['weather_entity', 'another_place', 'place_fields'],
         interactions: ['actions'],
         dev: ['dev_mode'],

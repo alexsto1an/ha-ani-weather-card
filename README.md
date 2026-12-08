@@ -446,6 +446,16 @@ Set `seasonal` to `christmas`, `new_year`, `halloween`, `meteors`, `national_day
 
 The sleigh, the witch, the fireworks and the lanterns need a night sky that could show them (the bats and the fireflies a dusk or a night one), so there are none by day, in fog, in a storm or in heavy rain, and the star needs a clear one. The shooting stars need a clear or partly cloudy night. On the theme palette there are no fireworks, no shooting stars, no lanterns, no fireflies and no star, the compact strip has only the sleigh, where its text leaves it room, and a nightstand shows nothing at night. With `animate: false` or reduced motion the lights are lit and still, snow that's falling is settled at once, and nothing crosses the sky. The forecast card and the sun tracker have no seasons.
 
+#### Lights on the forecast card and the sun tracker
+
+The forecast card and the sun tracker take `seasonal` too, for the string of lights alone, so cards that sit together are dressed alike: fairy lights at Christmas, lanterns at Halloween, in warm white and orange or with `seasonal_lights_style: multi`. Each card has its own option, off unless you set it. Nothing else of a season shows on them, and the forecast strip and the compact tracker have no lights.
+
+```yaml
+type: custom:animated-sun-tracker-card
+sun_entity: sun.sun
+seasonal: auto
+```
+
 #### The season's leaves
 
 The wind's leaves follow the year on every card, with nothing to turn on: amber and rust from September to November, and in spring, from March to May, pink blossom that falls slower than a leaf and flutters as it goes. South of the equator it's the other way round. In summer and winter they're the mixed leaves they always were.
@@ -636,6 +646,8 @@ cards:
 | `show_summary` | `true` | The line at the top on what turns ("Rain from 17:00 to 19:00"). `false` leaves it out, and the Now control with it: while you drag, the capsule on the row names the hour, and the card comes back when you drag it back, or after half a minute. A narrow card keeps the line's room as sky: any higher, the hours would sit in the corner's light |
 | `show_hours` | `true` | Show the hourly row and its chips |
 | `weather_effects` | `false` | The weather behind the forecast: rain, snow, fog, wind and lightning, as on the weather card, going to the hour you drag to. Without it, the sky alone |
+| `seasonal` | `off` | The season's string of lights along the card's top edge, as on the weather card: `auto` follows the calendar (Christmas from 1 December to 6 January, Halloween from 25 October), `christmas` or `halloween` shows that string whatever the date. The lights are all the forecast card shows of a season, and the strip has none |
+| `seasonal_lights_style` | `warm` | `multi` makes each bulb its own colour, in place of warm white at Christmas and orange at Halloween |
 | `forecast_metric` | `temp` | What the row shows first: `temp`, `feels`, `chance`, `amount`, `uv`, `wind`, `gust`, `humidity`, `dew`, `cloud` or `pressure`. One your integration doesn't report starts on the temperature |
 | `show_chips` | `true` | The chips under the hours, which change what the hours and the days show. `false` leaves them out, so the card stays on `forecast_metric`; the view on tap keeps them |
 | `forecast_graph` | `line` | The hours' graph, the same for every metric: `line`, `area` (the line over a soft fill), `bars`, or `none` (the values alone) |
@@ -1034,6 +1046,8 @@ Its options, with examples, are under [The forecast card](#the-forecast-card).
 | `daylight_delta` | `day` | What the tracker compares today with: `day` yesterday, `week` the same day last week, `month` the same date last month (the last day of a shorter month standing in), or `none`. After the countdown it says how much earlier or later the next sunrise or sunset is ("in 3h · 1m 6s earlier"), on the clock, so a week across a clock change says about an hour; after the daylight, how much longer or shorter the day is ("+2m 14s since yesterday"). Where a line is narrow, as on a phone, the figure stands alone ("−1m 6s"); hover it for what it's compared with. Worked out from the sun at your Home Assistant location, or another place's coordinates; nothing through a polar day or night |
 | `color_palette` | `default` | `default` for the sky, or `theme` for your dashboard's colours |
 | `animate` | `true` | `false` and nothing moves: the sun's light rests and the path isn't drawn in when the tracker first shows. Your device's reduced-motion setting does the same |
+| `seasonal` | `off` | The season's string of lights along the tracker's top edge, as on the weather card: `auto` follows the calendar (Christmas from 1 December to 6 January, Halloween from 25 October), `christmas` or `halloween` shows that string whatever the date. Unlit by day, lit from dusk to dawn. The compact tracker has none |
+| `seasonal_lights_style` | `warm` | `multi` makes each bulb its own colour, in place of warm white at Christmas and orange at Halloween |
 | `direction` | `auto` | Which way the sun crosses the path. `auto` runs it right to left south of the equator, from your Home Assistant location, and left to right north of it. `left_to_right` or `right_to_left` sets it |
 | `dev_mode` | `false` | The tracker always runs on the [dev card](#the-dev-card)'s simulated sun and sky, and needs no `sun_entity` |
 | `tap_action` | `more-info` | What a tap does. By default it opens the sun entity's details. Takes the same actions as the weather card, except `forecast` |

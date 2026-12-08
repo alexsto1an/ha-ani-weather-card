@@ -20,15 +20,17 @@
  */
 
 import { SunData } from './weather-data';
-import { localizeString, localeKey, formatTime, formatDuration, formatDaylightChange, daysToLastMonth, hourOfDay, zoneOffset, timeHtml as splitTimeHtml } from './localize';
+import { localizeString, localeKey, formatTime, formatDuration, formatDaylightChange, daysToLastMonth, hourOfDay, zoneOffset, cardTimeZone, timeHtml as splitTimeHtml } from './localize';
 import { HomeAssistant } from './types';
 import { escapeHtml, getWeatherClass, lookup } from './utils';
 import { ActionConfig, ActionsConfig, bindActions, readActions, syncActionTarget } from './actions';
-import { loadEditorBundle } from './bundles';
+import { loadEditorBundle, loadSiblingBundle } from './bundles';
 import { IconName, icon } from './icons';
+import { dateParts, lightSeason, seasonalOf, type LightsOverlay } from './seasons';
+
 import { HOUR_EVENT, HourLink } from './hour-link';
 import { onSharedWeather, weatherOnSun } from './weather-share';
-import { DEV_EVENT, devBase, devCards, devMarked, devOffset, devSee, loadDevWorld, type DevCard, type DevConfig } from './dev-link';
+import { DEV_EVENT, devBase, devCards, devMarked, devOffset, devSee, devSeason, loadDevWorld, type DevCard, type DevConfig } from './dev-link';
 import { DEV_MARKER } from './styles/card';
 import { PlaceView } from './place';
 import { COMPACT_PATH, PathGeometry, REGULAR_PATH, VH, VW, hourFrac, pathElevation, xFor, yFor } from './sun-path';
@@ -40,7 +42,7 @@ import {
     SKY_TEXT, SKY_TEXT_SECONDARY_ALPHA, SKY_GLOW, skyGlowGradient,
     SKY_COLOR_PROPERTIES, SKY_DISSOLVE_SEC, SKY_DISSOLVE_EASE,
 } from './sky';
-import { cardDate } from './clock';
+import { cardDate, cardNow } from './clock';
 import { daylightChange, sunEvent } from './solar';
 
 export interface SunTrackerConfig {
@@ -60,6 +62,10 @@ export interface SunTrackerConfig {
     color_palette?: 'default' | 'theme';
     /** Off, nothing moves: the sun's halo rests and the path isn't drawn in */
     animate?: boolean;
+    /** The season's lights along the top edge: off (the default), auto (the calendar's), or christmas or halloween whatever the date */
+    seasonal?: 'off' | 'auto' | 'christmas' | 'halloween' | boolean;
+    /** The lights' colours: warm white, or lantern orange (the default), or each bulb its own */
+    seasonal_lights_style?: 'warm' | 'multi';
     /** Which way the sun crosses the chart: auto runs right to left south of the equator (Home Assistant's latitude) */
     direction?: 'auto' | 'left_to_right' | 'right_to_left';
     /** Another place: its coordinates give the tracker its sun, computed, without sun_entity */
@@ -325,6 +331,10 @@ const STYLES = `
         transition: ${SKY_COLOR_PROPERTIES.map(name => `${name} ${SKY_DISSOLVE_SEC}s ${SKY_DISSOLVE_EASE}`).join(', ')};
     }
     .st-card.following { transition: none; }
+
+    /* The season's lights (seasonal): over the card's own box, behind its words */
+    .st-lights { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+    .st-card.compact > .st-lights { display: none; }
 
     /* ── Headline: the next sunrise or sunset ── */
     .st-hero {
@@ -799,6 +809,8 @@ class AnimatedSunTrackerCard extends HTMLElement implements DevCard {
         if (this._homeHass && this.isConnected) this.hass = this._homeHass;
         const offset = devOffset();
         if (offset !== this._devClock) { this._devClock = offset; this._render(); }
+        // The dev card's season, picked or let go
+        else this._syncLights();
     };
     private _devClock = 0;
 
@@ -819,6 +831,45 @@ class AnimatedSunTrackerCard extends HTMLElement implements DevCard {
 
     private _syncPause(): void {
         this.toggleAttribute('data-paused', this.wasManuallyPaused || !this._seen || document.hidden);
+    }
+
+    private _lights?: LightsOverlay;
+    private _lightsMissing = false;
+    /** The sky's phase as last drawn, for the lights */
+    private _phase = 'day';
+
+    /**
+     * The season's lights along the top edge, with `seasonal`: the weather card's string, alone (the lights' part of
+     * the seasons bundle, fetched the first time a season with lights runs). Christmas and Halloween have one; the
+     * calendar is the tracker's place's, and the dev card's season shows here too. None on the compact tracker.
+     * Called with every render, so each minute.
+     */
+    private _syncLights(): void {
+        const frame = this._shadow.querySelector('.st-lights') as HTMLElement | null;
+        const dev = seasonalOf(devSeason(this.config as DevConfig));
+        const latitude = this._hass?.config?.latitude;
+        const season = !frame || this.config.compact || !this.isConnected ? null
+            : lightSeason(dev === 'off' ? this.config.seasonal : dev, dateParts(cardNow(), cardTimeZone(this._hass)),
+                { south: typeof latitude === 'number' && latitude < 0 });
+        if (!season || !frame) { this._lights?.update(null); return; }
+        const views = window.AnimatedWeatherCardSeasons;
+        if (!views?.lights) {
+            if (this._lightsMissing) return;
+            this._lightsMissing = true;
+            loadSiblingBundle('animated-weather-card-seasons', () => !!window.AnimatedWeatherCardSeasons)
+                .then(() => { if (window.AnimatedWeatherCardSeasons?.lights) { this._lightsMissing = false; this._syncLights(); } })
+                .catch((err: Error) => console.warn(`Animated Weather Card: ${err.message}`));
+            return;
+        }
+        this._lights ??= views.lights({
+            frame,
+            card: frame.closest('ha-card') ?? frame,
+            multi: () => this.config.seasonal_lights_style === 'multi',
+            phase: () => this._phase,
+            theme: () => this.config.color_palette === 'theme',
+            still: () => this._still(),
+        });
+        this._lights.update(season);
     }
 
     /** Nothing moves: reduced motion, or animate: false */
@@ -980,6 +1031,7 @@ class AnimatedSunTrackerCard extends HTMLElement implements DevCard {
         this._seen = true;
         document.removeEventListener('visibilitychange', this._onVisibility);
         this._endDrawIn();
+        this._lights?.update(null);
     }
 
     /**
@@ -1183,6 +1235,7 @@ class AnimatedSunTrackerCard extends HTMLElement implements DevCard {
 
         // Sky for the current phase
         const phase = skyPhaseFromSun(sun.elevation, sun.rising, sun.aboveHorizon);
+        this._phase = phase;
         const sky = skyColors(this._skyCondition(phase), phase);
         const skyVars: Record<string, string> | null = colorized ? {
             '--awc-sky-top': sky.top, '--awc-sky-mid': sky.mid, '--awc-sky-bottom': sky.bottom,
@@ -1299,7 +1352,7 @@ class AnimatedSunTrackerCard extends HTMLElement implements DevCard {
     private _mount(content: string | { hero: string; label: string; svg: string; dot: { left: number; top: number; below: boolean }; note: string; details: string }, skyVars: Record<string, string> | null): void {
         let card = this._shadow.querySelector('.st-card') as HTMLElement | null;
         if (!card) {
-            this._shadow.innerHTML = `<style>${STYLES}</style><ha-card><div class="st-card"></div></ha-card>`;
+            this._shadow.innerHTML = `<style>${STYLES}</style><ha-card><div class="st-card"><div class="st-lights" aria-hidden="true"></div></div></ha-card>`;
             card = this._shadow.querySelector('.st-card') as HTMLElement;
             // The card is kept across renders, so its gestures are bound once
             bindActions(card.parentElement as HTMLElement, this, () => this._actions());
@@ -1317,7 +1370,8 @@ class AnimatedSunTrackerCard extends HTMLElement implements DevCard {
         // A new path: a sweep on the old one ends
         this._endDrawIn();
         let chart = typeof content === 'string' ? null : card.querySelector('.st-chart') as HTMLElement | null;
-        for (const child of Array.from(card.children)) if (child !== chart) child.remove();
+        // The lights' frame stays too, first in the card, so the words are drawn over it
+        for (const child of Array.from(card.children)) if (child !== chart && !child.classList.contains('st-lights')) child.remove();
         if (typeof content === 'string') {
             card.insertAdjacentHTML('beforeend', content);
         } else {
@@ -1338,6 +1392,7 @@ class AnimatedSunTrackerCard extends HTMLElement implements DevCard {
             chart.insertAdjacentHTML('afterend', content.details);
         }
         this._fit();
+        this._syncLights();
     }
 
     /**
