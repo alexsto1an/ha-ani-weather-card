@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- **More kinds of cloud.** A sky was one cloud many times, at different sizes. There are five outlines now: the card's own, a low bank of three puffs, a small one, a tall heap and a long flat one. Each cloud takes one by its depth and its place, so a sky has several and neighbours differ. `cloud_shapes: original` (Clouds, One shape, in the editor's Sky and motion) keeps every cloud the card's first one. Thanks to gizmo-git-hub ([#31](https://github.com/alexsto1an/ha-ani-weather-card/issues/31)).
 - **The season's lights on the forecast card and the sun tracker.** Both take `seasonal` now (`auto`, `christmas` or `halloween`; off by default) and `seasonal_lights_style`, and string the weather card's fairy lights or lanterns along their top edge, so cards that sit side by side are dressed alike. The lights are all they show of a season; the forecast strip and the compact tracker have none. In their editors it's Seasonal lights, with Show all settings on ([#54](https://github.com/alexsto1an/ha-ani-weather-card/issues/54)).
 - **Frame rate cap** (`max_fps`, `10`–`60` fps) for low-powered panels and kiosks, throttling GSAP and WebGL animations ([#50](https://github.com/alexsto1an/ha-ani-weather-card/issues/50)).
 - **Background-only mode** (`background_only: true`) to render only the sky and weather animations without foreground text, readings or tap action.

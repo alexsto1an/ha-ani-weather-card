@@ -253,7 +253,7 @@ const CLOUD_BLUR_PAD_PX = 12;
 
 /**
  * A cloud's outline at a size, in whole CSS pixels: a pill-shaped body, and
- * two round puffs on it, placed from the body's top left (a puff's y is
+ * round puffs on it, placed from the body's top left (a puff's y is
  * negative, above the body).
  */
 export interface CloudShape {
@@ -262,16 +262,38 @@ export interface CloudShape {
     puffs: ReadonlyArray<{ x: number; y: number; size: number }>;
 }
 
-export function cloudShape(size: number): CloudShape {
-    const width = Math.round(70 * size);
-    const right = Math.round(35 * size);
+/**
+ * The clouds' outlines at a size of 1, so a sky isn't one cloud many times: each a body (its width and height) and
+ * the puffs on it ([x, y, size], and for one held to the body's right end, how far in from it, which then places it
+ * to the pixel at any size). The first is the card's own, which every cloud once was; the others came with issue
+ * #31: a low bank of three, a small puff, a tall heap with a puff past its left end, and a long flat one.
+ */
+export const CLOUD_SHAPES: ReadonlyArray<{ w: number; h: number; puffs: ReadonlyArray<readonly [number, number, number, number?]> }> = [
+    { w: 70, h: 26, puffs: [[9, -22, 44], [26, -13, 35, 9]] },
+    { w: 70, h: 14, puffs: [[5, -11, 24], [15, -20, 33], [41, -10, 20]] },
+    { w: 55, h: 15, puffs: [[23, -13, 24], [6, -19, 29]] },
+    { w: 70, h: 16, puffs: [[7, -24, 36], [28, -19, 32], [-5, -10, 26]] },
+    { w: 77, h: 16, puffs: [[39, -12, 23], [11, -22, 34]] },
+];
+
+/**
+ * Which outline a cloud has, from its depth and its place there: the same cloud is the same shape whenever it's
+ * made again, and neighbours at a depth differ.
+ */
+export function cloudKind(layerIndex: number, i: number): number {
+    return (layerIndex * 3 + i * 2) % CLOUD_SHAPES.length;
+}
+
+export function cloudShape(size: number, kind = 0): CloudShape {
+    const shape = CLOUD_SHAPES[kind] ?? CLOUD_SHAPES[0];
+    const width = Math.round(shape.w * size);
     return {
         width,
-        height: Math.round(26 * size),
-        puffs: [
-            { x: Math.round(9 * size), y: Math.round(-22 * size), size: Math.round(44 * size) },
-            { x: width - Math.round(9 * size) - right, y: Math.round(-13 * size), size: right },
-        ],
+        height: Math.round(shape.h * size),
+        puffs: shape.puffs.map(([x, y, s, inset]) => {
+            const puff = Math.round(s * size);
+            return { x: inset === undefined ? Math.round(x * size) : width - Math.round(inset * size) - puff, y: Math.round(y * size), size: puff };
+        }),
     };
 }
 
@@ -395,7 +417,8 @@ export function createCloud(cloudLayer: Element, settings: any, layerIndex: numb
     const baseCloudSize = settings.cloudBaseSize * layer.scale;
     const sizeVariation = 1 + ((i - 1) * 0.15);
     const actualSize = Math.max(0.3, Math.min(2.5, baseCloudSize)) * sizeVariation * heightScale;
-    const shape = cloudShape(actualSize);
+    // Every cloud the card's own outline with cloud_shapes: original, as before there were others
+    const shape = cloudShape(actualSize, config?.cloud_shapes === 'original' ? 0 : cloudKind(layerIndex, i));
 
     cloud.style.position = 'absolute';
     cloud.style.opacity = layer.opacity.toString();

@@ -294,6 +294,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             row('animate', sw('animate', 'Animate the weather', c.animate !== false, 'Off, a still sky in the weather\'s colors')),
             row('spill_particles', sw('spill_particles', 'Let weather spill out', c.spill_particles !== false, 'Rain, snow and leaves fall past the card\'s edges')),
             row('use_webgl', sw('use_webgl', 'WebGL (experimental)', c.use_webgl === true, 'Draw supported effects with WebGL when hardware acceleration is available')),
+            row('cloud_shapes', seg('cloud_shapes', 'Clouds', [['varied', 'Several shapes'], ['original', 'One shape']], c.cloud_shapes === 'original' ? 'original' : 'varied')),
             row('lightning', sw('lightning_shake', 'Shake on lightning', !c.disable_lightning_shake, 'A small jolt when lightning strikes')),
             row('auto_pause', sw('auto_pause', 'Pause in the background', !!c.auto_pause, 'Also while this window isn\'t in front. The card always pauses off screen')),
             row('max_fps', textField({ id: 'max_fps', label: 'Frame rate cap (10–60 fps)', type: 'number', min: 10, max: 60, placeholder: 'Uncapped', value: c.max_fps !== undefined ? String(c.max_fps) : '', hint: 'Cap GSAP and WebGL animations to save CPU on low-powered panels. The lowest cap on a dashboard applies to every card on it' })),
@@ -560,6 +561,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
                 this._set({ max_fps: undefined });
             }
         });
+        radios('cloud_shapes', value => this._set({ cloud_shapes: value === 'original' ? 'original' : undefined }));
         radios('sky_follows', value => this._set({ enable_day_night_cycle: value === 'hours' || undefined }));
         for (const [key, def] of [['sunrise_hour', 6], ['sunset_hour', 20]] as const) {
             on(`#${key}`, 'change', el => {

@@ -31,6 +31,7 @@ export interface RowContext {
 
 /** What the card does when an option is left out */
 export const DEFAULTS: Readonly<Record<string, unknown>> = {
+    cloud_shapes: 'varied',
     show_location: true, temperature_decimals: 0, compact: false, background_only: false, layout: 'default', color_palette: 'default',
     hero: 'temperature', show_clock: false, show_date: false, show_forecast: false, show_days: false, forecast_days: 7,
     forecast_metric: 'temp', show_chips: true, forecast_graph: 'line',
@@ -193,6 +194,7 @@ export const ROWS: Readonly<Record<string, RowSpec>> = {
     animate: { tier: 'all', keys: ['animate'] },
     spill_particles: { tier: 'all', keys: ['spill_particles'], when: animated },
     use_webgl: { tier: 'all', keys: ['use_webgl'], when: animated },
+    cloud_shapes: { tier: 'all', keys: ['cloud_shapes'], when: animated },
     lightning: { tier: 'all', keys: ['disable_lightning_shake'], when: animated },
     auto_pause: { tier: 'all', keys: ['auto_pause'] },
     max_fps: { tier: 'all', keys: ['max_fps'], when: animated },
@@ -250,7 +252,7 @@ export const SECTIONS: Readonly<Record<string, readonly string[]>> = {
     note: ['note', 'why_note_compact', 'why_note_nightstand', 'note_tone', 'note_ai_task_entity', 'note_calendar', 'note_entity', 'note_attribute', 'note_max_age'],
     readings: ['show_attributes', 'readings', 'reading_style', 'indoor_temperature_entity', 'indoor_humidity_entity', 'indoor_line'],
     text: ['temperature_size', 'temperature_size_custom', 'clock_size', 'clock_size_custom', 'condition_size', 'condition_size_custom', 'readings_size', 'readings_size_custom', 'forecast_size', 'forecast_size_custom'],
-    sky: ['animate', 'spill_particles', 'use_webgl', 'lightning', 'auto_pause', 'max_fps', 'sky_follows', 'day_hours', 'sun_entity', 'moon_entity', 'engine_mode', 'amounts'],
+    sky: ['animate', 'spill_particles', 'use_webgl', 'cloud_shapes', 'lightning', 'auto_pause', 'max_fps', 'sky_follows', 'day_hours', 'sun_entity', 'moon_entity', 'engine_mode', 'amounts'],
     colors: ['sky_colors', 'why_sky_colors_theme', 'ink_colors'],
     planes: ['flights_entity', 'plane_tags', 'plane_speed', 'planes_on_load'],
     seasons: ['seasonal', 'seasonal_lights', 'seasonal_snow', 'seasonal_flyovers', 'seasonal_sky', 'country', 'aurora_entity'],
