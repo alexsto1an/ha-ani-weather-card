@@ -33,7 +33,7 @@ describe('the editors\' text fields', () => {
         });
         expect(editor.querySelector('ha-textfield')).toBeNull();
         expect([...editor.querySelectorAll('ha-input')].map(field => field.id))
-            .toEqual(['name', 'latitude', 'longitude', 'time_zone', 'wake_time', 'night_lux', 'bed_time', 'note_attribute', 'note_max_age', 'uv_levels', 'aqi_levels', 'temperature_size_custom', 'clock_size_custom', 'condition_size_custom', 'readings_size_custom', 'forecast_size_custom', 'sunrise_hour', 'sunset_hour', 'country']);
+            .toEqual(['name', 'latitude', 'longitude', 'time_zone', 'wake_time', 'night_lux', 'bed_time', 'note_attribute', 'note_max_age', 'uv_levels', 'aqi_levels', 'temperature_size_custom', 'clock_size_custom', 'condition_size_custom', 'readings_size_custom', 'forecast_size_custom', 'max_fps', 'sunrise_hour', 'sunset_hour', 'country']);
         const attribute = editor.querySelector('#note_attribute')!;
         expect(attribute.getAttribute('value')).toBe('summary');
         expect(attribute.getAttribute('hint')).toBe('The attribute shown where there\'s room for two lines');
