@@ -230,6 +230,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
 
         ${section('look', ['look', 'Layout and colors'], [
             row('layout', seg('layout', 'Layout', [['default', 'Regular'], ['compact', 'Compact'], ['nightstand', 'Nightstand']], layout)),
+            row('background_only', sw('background_only', 'Background only', !!c.background_only, 'Sky and weather animations only, with no text, readings or tap action. Overrides Compact and Nightstand')),
             row('color_palette', seg('color_palette', 'Colors', [['default', 'Sky'], ['theme', 'Theme']], c.color_palette === 'theme' ? 'theme' : 'default')),
             row('temperature_decimals', sw('temperature_decimals', 'One decimal', Number(c.temperature_decimals) === 1, '21.5° rather than 22°')),
         ].join(''))}
@@ -397,6 +398,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             this._set(value === 'compact' ? { compact: true, layout: undefined } : value === 'nightstand' ? { layout: 'nightstand', compact: undefined } : { compact: undefined, layout: undefined });
             this.mountActions();
         });
+        on('#background_only', 'change', el => this._set({ background_only: el.checked || undefined }));
         radios('color_palette', value => {
             this._set({ color_palette: value === 'theme' ? value : undefined });
             this.syncColorInputs();

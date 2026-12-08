@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - **Frame rate cap** (`max_fps`, `10`–`60` fps) for low-powered panels and kiosks, throttling GSAP and WebGL animations ([#50](https://github.com/alexsto1an/ha-ani-weather-card/issues/50)).
+- **Background-only mode** (`background_only: true`) to render only the sky and weather animations without foreground text, readings or tap action.
 
 ## [1.5.0] - 2026-12-01
 
