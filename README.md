@@ -69,7 +69,7 @@ The card works in a narrow phone column, a sections grid or on a wall tablet acr
 
 ## Planes, actually overhead.
 
-Connect the [Flightradar24 integration](https://github.com/AlexandrErohin/home-assistant-flightradar24) and each flight that enters your area crosses the card once. It flies at its real heading, altitude and speed, with its flight number and aircraft type beside it, or where it's going. Each is drawn as its aircraft, from its type: an airliner, a wide-body, a 747, a regional or business jet, a turboprop, a light aircraft or a helicopter, longer for a longer aircraft. Cruising traffic flies small and high, and arrivals come in lower and larger. A plane the words would hide flies the open sky under them. After dark, a plane is its lights: green or red at the wingtip facing you, flashing white strobes and a red beacon.
+Connect the [Flightradar24 integration](https://github.com/AlexandrErohin/home-assistant-flightradar24) and each flight that enters your area crosses the card once. It flies at its real heading, altitude and speed, with its flight number and aircraft type beside it, or where it's going. Each is drawn as its aircraft, from its type: an airliner, a wide-body, a 747, a regional or business jet, a turboprop, a light aircraft or a helicopter, longer for a longer aircraft. Cruising traffic flies small and high, and arrivals come in lower and larger. After dark, a plane is its lights: green or red at the wingtip facing you, flashing white strobes and a red beacon.
 
 ![A Boeing 787 crossing a clear afternoon sky, and a 747 crossing a clear night under a half moon, shown by its lights](docs/images/planes.webp)
 
@@ -898,6 +898,7 @@ sunset_hour: 19
 | `show_flight_labels` | `true` | Show a tag beside each plane. Tags only appear in open sky, never over the temperature |
 | `plane_speed` | `1` | How fast planes cross, from `0.25` (a quarter of their usual pace) to `2`. The editor offers the usual pace, half and a quarter; faster is set in YAML |
 | `planes_on_load` | `false` | Also fly the planes already overhead when the dashboard opens, not only those that arrive |
+| `planes_under_words` | `false` | Planes fly the whole card's height, low traffic lower down it, and one the card's text would mostly hide (low traffic on a tall card with a note) flies the open sky under the text, between the note and the readings, at full strength with its tag, where the card has that room. Off, every plane keeps to the sky at the card's top, beside the temperature |
 | `flight_label` | `flight` | What a plane's tag says: `flight` (the flight number and aircraft type), `route` ("Lisbon → Paris", or the airport codes on a narrow card) or `both` (the route, with the flight under it). A flight with no route keeps its number |
 | `seasonal` | `off` | Seasonal effects: `auto` follows the calendar where the card is (Christmas, Halloween, the new year, the meteor showers, your country's day, Lunar New Year and Diwali, and midsummer's fireflies, each on its own days), and `christmas`, `new_year`, `halloween`, `meteors`, `national_day`, `lanterns` or `fireflies` shows that season whatever the date |
 | `seasonal_lights` | `true` | With `seasonal`: the fairy lights along the card's top edge at Christmas and Halloween |
@@ -1154,6 +1155,7 @@ Planes only fly in a few cases:
 - Planes on the ground wait until they take off.
 - Flights that arrive while the card is paused are skipped.
 - At most three planes cross at once.
+- On a tall card, planes fly the sky at its top, as on a five-row card: cruising traffic by the top edge, low traffic beside the temperature. They pass behind the text there, dimmed, and show with their tag once past it.
 - Planes at the same height keep clear of each other, tags included: the later one flies just above or below, in the nearest free lane. On a card too low for a second lane it waits at the card's edge until it can cross behind the one ahead, and isn't flown if that takes more than half a minute, or longer at a slower `plane_speed`.
 - Flightradar24 limits how often the integration can ask it. When it does, the integration pauses for up to 15 minutes and Home Assistant's log says `rate limited (HTTP 429)`, so no new flights arrive. Set the integration's scan interval to 20–60 seconds, as [its own README](https://github.com/AlexandrErohin/home-assistant-flightradar24#notes) advises. A shorter interval, a bigger radius, or several Flightradar24 entries on one internet connection make it happen more often.
 - On a manual install, `animated-weather-card-planes.js` has to sit next to `animated-weather-card.js`. The browser console says so if it can't load.

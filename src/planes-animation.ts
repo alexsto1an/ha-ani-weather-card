@@ -14,6 +14,7 @@ import { BaseAnimation, BaseAnimationConfig, AnimationLifecycleState } from './b
 import { AnimatedWeatherCardConfig, GSAPTimeline } from './types';
 import { FlightInfo, planFlyover } from './flight-tracker';
 import { devLog } from './utils';
+import { SKY_LIGHT_MAX_PX } from './sky';
 import { FORWARD_PITCH_DEG, aircraftDrawing, aircraftFamily, aircraftLength, planeLengthPx } from './aircraft';
 
 export interface FlyoverOptions {
@@ -25,6 +26,8 @@ export interface FlyoverOptions {
     labelMode?: 'flight' | 'route' | 'both';
     /** How fast planes cross, as a share of their usual pace (plane_speed): 0.5 takes twice as long */
     speed?: number;
+    /** A plane the words would mostly hide flies the open sky under them (planes_under_words): off unless asked */
+    underWords?: boolean;
 }
 
 /** plane_speed, kept to 0.25 to 2; anything else flies at the usual pace */
@@ -59,7 +62,7 @@ const LABEL_FADE_SEC = 0.6;
 const PLANE_BEHIND_TEXT_OPACITY = 0.35;
 const PLANE_DIM_SEC = 0.5;
 /**
- * A plane that would spend more than this share of its way across behind the
+ * With planes_under_words, a plane that would spend more than this share of its way across behind the
  * hero text flies the open sky under the text instead. Low traffic on a narrow
  * card crosses the note or the condition nearly edge to edge, dimmed and with
  * no tag, and so is hardly seen; a cruising plane only brushes the temperature,
@@ -297,25 +300,34 @@ export class PlanesAnimation extends BaseAnimation {
         const planeHeight = planeWidth * drawing.aspect;
         const layerWidth = layer.offsetWidth || this.element.offsetWidth || 400;
         const layerHeight = layer.offsetHeight || this.element.offsetHeight || 200;
+        // Planes fly the sky, which is no taller than a five-row card's however tall the card is, as the sun's
+        // light is placed (sky.ts): a tall card's extra height is its forecast and readings, and a share of all of
+        // it would put low traffic behind the note. So a plane's height is a share of the sky's, in px from here on.
+        // With planes_under_words it's a share of the whole card, as it once was for every plane: low traffic then
+        // has the card's lower sky to fly, and where the words are in its way, the lane under them (below).
+        const skyHeight = options.underWords ? layerHeight : Math.min(layerHeight, SKY_LIGHT_MAX_PX);
+        let startY = (plan.startYPercent / 100) * skyHeight;
+        let endY = (plan.endYPercent / 100) * skyHeight;
 
-        // Mostly behind the words, the plane would cross dimmed and untagged:
-        // it takes the open sky under them, higher planes still higher, when
-        // there's room for it and its tag. Otherwise it keeps its way, and
+        // With planes_under_words: mostly behind the words, the plane would
+        // cross dimmed and untagged, so it takes the open sky under them,
+        // higher planes still higher, when there's room for it and its tag.
+        // Otherwise, and without the option, it keeps its way in the sky and
         // dims behind the text as below.
-        const wayTop = (Math.min(plan.startYPercent, plan.endYPercent) / 100) * layerHeight;
-        const wayBottom = (Math.max(plan.startYPercent, plan.endYPercent) / 100) * layerHeight + planeHeight;
+        const wayTop = Math.min(startY, endY);
+        const wayBottom = Math.max(startY, endY) + planeHeight;
         // Where its lane may be moved to, to cross clear of another plane (px, its top): the sky's band, or the lane under the words
         let room: [number, number] | null = null;
-        if (this.heroClearX(layer, wayTop, wayBottom) > layerWidth * LANE_BEHIND_SHARE) {
+        if (options.underWords && this.heroClearX(layer, wayTop, wayBottom) > layerWidth * LANE_BEHIND_SHARE) {
             const lane = this.clearLane(layer);
             if (lane.bottom - lane.top >= planeHeight + UNDER_ROOM_PX) {
                 room = [lane.top, lane.bottom - planeHeight];
                 const inLane = (percent: number) => {
                     const share = Math.min(1, Math.max(0, (percent - SKY_BAND_TOP) / (SKY_BAND_BOTTOM - SKY_BAND_TOP)));
-                    return ((lane.top + share * (lane.bottom - lane.top - planeHeight)) / layerHeight) * 100;
+                    return lane.top + share * (lane.bottom - lane.top - planeHeight);
                 };
-                plan.startYPercent = inLane(plan.startYPercent);
-                plan.endYPercent = inLane(plan.endYPercent);
+                startY = inLane(plan.startYPercent);
+                endY = inLane(plan.endYPercent);
             }
         }
 
@@ -383,7 +395,7 @@ export class PlanesAnimation extends BaseAnimation {
         // where the sky has none, waits at the edge until it can cross clear.
         const labelWidth = label ? label.offsetWidth || 72 : 0;
         const labelHalf = label ? Math.max(LABEL_HEIGHT_PX, label.offsetHeight) / 2 : 0;
-        const ys = [plan.startYPercent, plan.endYPercent].map(p => (p / 100) * layerHeight);
+        const ys = [startY, endY];
         const mid = planeHeight * drawing.midTop / 100;
         const lane: Lane = {
             top: Math.min(...ys) + Math.min(0, mid - labelHalf),
@@ -393,13 +405,13 @@ export class PlanesAnimation extends BaseAnimation {
             width: planeWidth + (label ? LABEL_GAP_PX + labelWidth : 0),
             durationSec: plan.durationSec,
         };
-        const [bandTop, bandBottom] = room ?? [(SKY_BAND_TOP / 100) * layerHeight, (SKY_BAND_BOTTOM / 100) * layerHeight];
+        const [bandTop, bandBottom] = room ?? [(SKY_BAND_TOP / 100) * skyHeight, (SKY_BAND_BOTTOM / 100) * skyHeight];
         const by = this.freeLane(lane, layerWidth, bandTop + (lane.top - Math.min(...ys)), bandBottom - (Math.max(...ys) - lane.top));
         if (by) {
             lane.top += by;
             lane.bottom += by;
-            plan.startYPercent += (by / layerHeight) * 100;
-            plan.endYPercent += (by / layerHeight) * 100;
+            startY += by;
+            endY += by;
         }
         const holdMax = LANE_HOLD_MAX_SEC / planeSpeed(options.speed);
         const hold = by === null ? this.laneHold(lane, layerWidth, holdMax) : 0;
@@ -416,7 +428,7 @@ export class PlanesAnimation extends BaseAnimation {
         this.lanes.set(plane, lane);
         window.AnimatedWeatherCardGsap.set(plane, {
             x: startX,
-            y: (plan.startYPercent / 100) * layerHeight,
+            y: startY,
             opacity: 0,
         });
 
@@ -429,14 +441,14 @@ export class PlanesAnimation extends BaseAnimation {
                 this.removeParticle(plane);
             },
         });
-        tl.to(plane, { x: endX, y: (plan.endYPercent / 100) * layerHeight, duration: plan.durationSec, ease: 'none' }, 0)
+        tl.to(plane, { x: endX, y: endY, duration: plan.durationSec, ease: 'none' }, 0)
           .to(plane, { opacity: 1, duration: fade, ease: 'power1.out' }, 0)
           .to(plane, { opacity: 0, duration: fade, ease: 'power1.in' }, plan.durationSec - fade);
 
         // Behind the hero text the plane dims so it doesn't strike through
         // the numerals, and brightens again in open sky.
-        const bodyTop = (Math.min(plan.startYPercent, plan.endYPercent) / 100) * layerHeight;
-        const bodyBottom = (Math.max(plan.startYPercent, plan.endYPercent) / 100) * layerHeight + planeHeight;
+        const bodyTop = Math.min(startY, endY);
+        const bodyBottom = Math.max(startY, endY) + planeHeight;
         const textEndX = this.heroClearX(layer, bodyTop, bodyBottom);
         if (textEndX > 0) {
             // When the plane's left edge crosses the end of the text
@@ -458,7 +470,7 @@ export class PlanesAnimation extends BaseAnimation {
             // The tag always sits on the open-sky side (right) of the plane:
             // ahead of the nose eastbound, behind the tail westbound.
             const labelLeft = planeWidth + LABEL_GAP_PX;
-            const labelMid = [plan.startYPercent, plan.endYPercent].map(p => (p / 100) * layerHeight + planeHeight * drawing.midTop / 100);
+            const labelMid = [startY, endY].map(y => y + planeHeight * drawing.midTop / 100);
             const clearX = this.heroClearX(
                 layer,
                 Math.min(...labelMid) - LABEL_HEIGHT_PX / 2,

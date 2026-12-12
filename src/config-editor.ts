@@ -318,6 +318,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             row('plane_tags', select('plane_tags', 'Plane tags', 'Tags show only in open sky, never over the temperature')),
             row('plane_speed', select('plane_speed', 'Speed')),
             row('planes_on_load', sw('planes_on_load', 'Fly the planes already up', !!c.planes_on_load, 'When the dashboard opens, not only new arrivals')),
+            row('planes_under_words', sw('planes_under_words', 'Fly under the text', !!c.planes_under_words, 'Planes fly the whole card\'s height, and one the text would mostly hide flies the open sky under it, between the note and the readings, where there\'s room. Off, planes keep to the sky beside the temperature')),
           ].join(''), 3)}
           ${drawer('seasons', 'Seasons', [
             row('seasonal', select('seasonal', 'Seasonal effects', 'Off unless you turn them on. Follow the calendar shows each season on its own days, where the card is: Christmas, Halloween, the new year, the meteor showers, your country\'s day, Lunar New Year and Diwali, and midsummer\'s fireflies')),
@@ -630,6 +631,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             ...(['1', '0.5', '0.25'].includes(speed) ? [] : [{ value: speed, label: `${speed}× (set in YAML)` }]),
         ], speed, value => this._set({ plane_speed: value === '1' ? undefined : Number(value) }));
         on('#planes_on_load', 'change', el => this._set({ planes_on_load: el.checked || undefined }));
+        on('#planes_under_words', 'change', el => this._set({ planes_under_words: el.checked || undefined }));
 
         // Seasons: off writes nothing, and each effect only when it's turned off
         this._bindSelect('seasonal', [

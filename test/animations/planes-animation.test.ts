@@ -181,6 +181,8 @@ describe('PlanesAnimation', () => {
             });
             return () => { rects.mockRestore(); width.mockRestore(); height.mockRestore(); };
         }
+        // planes_under_words: off unless asked
+        const UNDER: FlyoverOptions = { ...DAY, underWords: true };
         // A departure climbing out at 4,700 ft, east, and an overflight at cruise
         const low = (id: string) => flight(id, { aircraftCode: 'A20N', altitudeFt: 4675, groundSpeedKt: 260, heading: 159, verticalSpeed: 2752 });
         const cruise = (id: string) => flight(id, { aircraftCode: 'B739', altitudeFt: 36000, groundSpeedKt: 460, heading: 60 });
@@ -196,7 +198,7 @@ describe('PlanesAnimation', () => {
 
         it('flies a plane that would cross the note in the open sky under it, at full strength', () => {
             const restore = layOut(384, 291);
-            planes.flyOver([low('low')], DAY);
+            planes.flyOver([low('low')], UNDER);
             const y = startY('low');
             // Under the note (196 + 8) and above the readings (291 − 8)
             expect(y).toBeGreaterThanOrEqual(204);
@@ -211,16 +213,42 @@ describe('PlanesAnimation', () => {
             restore();
         });
 
+        it('keeps every plane in the sky without the option: a low one beside the temperature, dimmed behind it', () => {
+            const restore = layOut(384, 291);
+            planes.flyOver([low('low')], DAY);
+            // Above the note (156), level with the temperature (44 to 116), which it passes behind
+            expect(startY('low')).toBeGreaterThan(44);
+            expect(startY('low')).toBeLessThan(116);
+            expect(dimmed('low')).toBe(true);
+            restore();
+        });
+
+        it('flies a five-row card\'s sky on a taller card, so low traffic isn\'t behind what the card adds under it', () => {
+            // 566 px tall: a share of all of it would put this plane 173 px down, in the note
+            const restore = layOut(384, 291);
+            planes.flyOver([low('low')], DAY);
+            planes.flyOver([cruise('high')], DAY);
+            const share = (altitudeFt: number) => (34 - 28 * altitudeFt / 38000) / 100;
+            expect(startY('low')).toBeCloseTo(share(4675) * 312, 5);
+            expect(startY('high')).toBeCloseTo(share(36000) * 312, 5);
+            restore();
+            completeTimeline(0); completeTimeline(1);
+            element.querySelector('.weather-info')?.remove();
+            // A card no taller than that keeps the share of its own height (here jsdom's 200 px)
+            planes.flyOver([low('short')], DAY);
+            expect(startY('short')).toBeCloseTo(share(4675) * 200, 5);
+        });
+
         it('keeps a cruising plane high, where it only brushes the temperature', () => {
             const restore = layOut(384, 291);
-            planes.flyOver([cruise('high')], DAY);
+            planes.flyOver([cruise('high')], UNDER);
             expect(startY('high')).toBeLessThan(60);
             restore();
         });
 
         it('keeps higher planes higher in the lane', () => {
             const restore = layOut(384, 291);
-            planes.flyOver([low('a'), flight('b', { aircraftCode: 'A20N', altitudeFt: 9000, groundSpeedKt: 300, heading: 100 })], DAY);
+            planes.flyOver([low('a'), flight('b', { aircraftCode: 'A20N', altitudeFt: 9000, groundSpeedKt: 300, heading: 100 })], UNDER);
             // The lane has room for one climbing plane's way at a time: the second waits for it
             settle();
             expect(startY('b')).toBeGreaterThanOrEqual(204);
@@ -231,7 +259,7 @@ describe('PlanesAnimation', () => {
         it('leaves a plane its way, dimmed behind the words, where the words cover less of it or no lane fits', () => {
             // A short note: the text ends early, so the plane crosses most of the card in open sky
             let restore = layOut(150, 291);
-            planes.flyOver([low('short')], DAY);
+            planes.flyOver([low('short')], UNDER);
             expect(startY('short')).toBeLessThan(200);
             expect(dimmed('short')).toBe(true);
             restore();
@@ -239,7 +267,7 @@ describe('PlanesAnimation', () => {
             element.querySelector('.weather-info')?.remove();
             // The readings right under the note: no room for the plane and its tag
             restore = layOut(384, 215);
-            planes.flyOver([low('tight')], DAY);
+            planes.flyOver([low('tight')], UNDER);
             expect(startY('tight')).toBeLessThan(200);
             expect(dimmed('tight')).toBe(true);
             restore();

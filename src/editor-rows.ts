@@ -36,7 +36,7 @@ export const DEFAULTS: Readonly<Record<string, unknown>> = {
     hero: 'temperature', show_clock: false, show_date: false, show_forecast: false, show_days: false, forecast_days: 7,
     forecast_metric: 'temp', show_chips: true, forecast_graph: 'line',
     show_attributes: true, show_attribute_labels: true, show_attribute_icons: true, show_indoor: true, indoor_style: 'label',
-    show_flight_labels: true, flight_label: 'flight', plane_speed: 1, planes_on_load: false,
+    show_flight_labels: true, flight_label: 'flight', plane_speed: 1, planes_on_load: false, planes_under_words: false,
     seasonal: 'off', seasonal_lights: true, seasonal_lights_style: 'warm', seasonal_flyovers: true, seasonal_sky: true, seasonal_snow: true,
     animate: true, spill_particles: true, use_webgl: false, disable_lightning_shake: false, auto_pause: false, dev_mode: false,
     enable_day_night_cycle: false, sunrise_hour: 6, sunset_hour: 20,
@@ -220,6 +220,7 @@ export const ROWS: Readonly<Record<string, RowSpec>> = {
     plane_tags: { tier: 'all', keys: ['show_flight_labels', 'flight_label'], when: c => !!c.flights_entity },
     plane_speed: { tier: 'all', keys: ['plane_speed'], when: c => !!c.flights_entity },
     planes_on_load: { tier: 'all', keys: ['planes_on_load'], when: c => !!c.flights_entity },
+    planes_under_words: { tier: 'all', keys: ['planes_under_words'], when: c => !!c.flights_entity },
 
     // Seasons: off unless the card asks, and what each season shows only once it does
     seasonal: { tier: 'all', keys: ['seasonal'], changed: c => seasonalOf(c.seasonal) !== 'off' },
@@ -254,7 +255,7 @@ export const SECTIONS: Readonly<Record<string, readonly string[]>> = {
     text: ['temperature_size', 'temperature_size_custom', 'clock_size', 'clock_size_custom', 'condition_size', 'condition_size_custom', 'readings_size', 'readings_size_custom', 'forecast_size', 'forecast_size_custom'],
     sky: ['animate', 'spill_particles', 'use_webgl', 'cloud_shapes', 'lightning', 'auto_pause', 'max_fps', 'sky_follows', 'day_hours', 'sun_entity', 'moon_entity', 'engine_mode', 'amounts'],
     colors: ['sky_colors', 'why_sky_colors_theme', 'ink_colors'],
-    planes: ['flights_entity', 'plane_tags', 'plane_speed', 'planes_on_load'],
+    planes: ['flights_entity', 'plane_tags', 'plane_speed', 'planes_on_load', 'planes_under_words'],
     seasons: ['seasonal', 'seasonal_lights', 'seasonal_snow', 'seasonal_flyovers', 'seasonal_sky', 'country', 'aurora_entity'],
     interactions: ['actions'],
     dev: ['dev_mode'],

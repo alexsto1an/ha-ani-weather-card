@@ -287,6 +287,8 @@ export interface AnimatedWeatherCardConfig {
     plane_speed?: number;
     /** Fly the planes already overhead when the dashboard opens (default: only those that arrive) */
     planes_on_load?: boolean;
+    /** Planes fly the whole card's height, and one the card's words would mostly hide flies the open sky under them, between the note and the readings, where there's room (default false: planes keep to the sky at the card's top, beside the temperature) */
+    planes_under_words?: boolean;
     show_attributes?: boolean;
     show_attribute_labels?: boolean;
     show_attribute_icons?: boolean;

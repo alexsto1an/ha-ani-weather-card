@@ -2085,6 +2085,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
             showLabels: this.config?.show_flight_labels !== false,
             labelMode: this.config?.flight_label,
             speed: this.config?.plane_speed,
+            underWords: this.config?.planes_under_words === true,
         });
     }
 
