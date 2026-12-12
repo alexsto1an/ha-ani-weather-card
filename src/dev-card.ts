@@ -7,7 +7,9 @@
 // update Home Assistant sends.
 
 import type { HomeAssistant } from './types';
-import type { DevCardShell, DevCardView } from './dev-link';
+import { devBase, devCards, type DevCardShell, type DevCardView } from './dev-link';
+import { runChecks, checksSummary, reportText, type Check, type Seen } from './dev-checks';
+import { CARD_VERSION } from './constants';
 import { DEV_SKIES, type DevSky } from './dev-forecast';
 import { World, unitsOf, CONVERT, fromUnit, type DevNotes, type DevSeason, type DevShape, type DevSource, type DevState } from './dev-world';
 import { getDevCardStyles } from './styles/dev-card';
@@ -65,6 +67,38 @@ const seg = <T extends string>(name: string, label: string, options: readonly (r
     `<div class="seg" role="radiogroup" aria-label="${label}" data-seg="${name}">${options.map(([v, t]) =>
         `<button type="button" role="radio" data-v="${v}" aria-checked="false">${t}</button>`).join('')}</div>`;
 
+/**
+ * A section that folds: its name and, while it's closed, what it's set to, so the card is as long as what's being
+ * worked on. A native <details>, which the keyboard and a screen reader already know. `sim` marks one that only the
+ * simulated world has.
+ */
+const sec = (id: string, title: string, body: string, cls = '', sim = true) =>
+    `<details class="sec${cls ? ` ${cls}` : ''}" data-sec="${id}"${sim ? ' data-sim' : ''}>
+       <summary><h3>${title}</h3><span class="sum" data-sum="${id}"></span></summary>
+       <div class="sec-in">${body}</div>
+     </details>`;
+
+/** The sections open on a first visit: the weather, which is what the card is first reached for */
+const OPEN_FIRST = ['cond'];
+const OPEN_KEY = 'animated-weather-card:dev-open';
+/** The sections left open in this browser */
+function openSections(): string[] {
+    try {
+        const saved = JSON.parse(localStorage.getItem(OPEN_KEY) ?? 'null');
+        return Array.isArray(saved) ? saved.filter((v): v is string => typeof v === 'string') : OPEN_FIRST;
+    } catch { return OPEN_FIRST; }
+}
+
+/** How long each weather is shown on the tour */
+const TOUR_STEP_MS = 4000;
+const SEASON_LABELS: Record<DevSeason, string> = { calendar: 'By the calendar', christmas: 'Christmas', new_year: 'New Year', halloween: 'Halloween', meteors: 'Meteor showers', national_day: 'National day', lanterns: 'Lanterns', fireflies: 'Fireflies', aurora: 'Aurora' };
+const SHAPE_LABELS: Record<DevShape, string> = { full: 'Hours and days', daily: 'Days only', none: 'No forecast' };
+const LEVEL_WORDS = { fine: 'Fine', look: 'Look at this', unknown: 'Can\'t tell' } as const;
+/** What on a card moves when its weather does: clouds, rain, snow, sleet, leaves, gusts, fog and planes */
+const MOVING = '.cloud-track, .raindrop, .snowflake, .sleet-particle, .wind-leaf, .wind-swoosh, .fog-layer, .plane-gsap';
+/** Looks in a row with nothing changed before a card that says it moves is called stuck */
+const STUCK_LOOKS = 3;
+
 /** What each season's choice does, and what its button flies or fires */
 const SEASON_NOTES: Record<DevSeason, string> = {
     calendar: 'Each card follows its own seasonal option and the date above.',
@@ -87,6 +121,12 @@ const ICONS = {
     plane: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 15.5v-1.8l-7.6-4.4V4.2a1.4 1.4 0 0 0-2.8 0v5.1L3 13.7v1.8l7.6-2.2v4.4l-2 1.4v1.4l3.4-.9 3.4.9v-1.4l-2-1.4v-4.4z" fill="currentColor"/></svg>',
     pause: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="7" y="5.5" width="3.2" height="13" rx="1" fill="currentColor"/><rect x="13.8" y="5.5" width="3.2" height="13" rx="1" fill="currentColor"/></svg>',
     play: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.8v12.4a.8.8 0 0 0 1.2.7l9.8-6.2a.8.8 0 0 0 0-1.4L9.2 5.1a.8.8 0 0 0-1.2.7z" fill="currentColor"/></svg>',
+    tour: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7.5 18.5h9a4 4 0 0 0 .6-7.95 5.5 5.5 0 0 0-10.6 1.2A3.4 3.4 0 0 0 7.5 18.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="8.5" y="8.5" width="10" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M15.5 5.5h-8a2 2 0 0 0-2 2v9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+    // A check's state, by shape: a tick, a filled mark, a ring
+    fine: '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M3.5 8.4 6.6 11.4 12.5 4.9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    look: '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5" fill="currentColor"/><path d="M8 4.4v4.4" stroke="var(--dc-surface)" stroke-width="1.7" stroke-linecap="round"/><circle cx="8" cy="11.3" r="1" fill="var(--dc-surface)"/></svg>',
+    unknown: '<svg viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="5.8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2.4 2.2"/></svg>',
 };
 
 class DevPanel implements DevCardView {
@@ -123,7 +163,11 @@ class DevPanel implements DevCardView {
             this.observer.observe(this.shell);
         } else if (typeof IntersectionObserver === 'undefined') this.seen = true;
         document.addEventListener('visibilitychange', this.measure);
+        // The checks are told whether or not the dev card is seen: a page that believes itself hidden is one of the
+        // things they have to be able to say
+        this.checkTimer ??= setInterval(this.tellChecks, 1000);
         this.sync();
+        this.tellChecks();
     }
 
     disconnected(): void {
@@ -133,8 +177,134 @@ class DevPanel implements DevCardView {
         this.observer?.disconnect();
         this.observer = undefined;
         document.removeEventListener('visibilitychange', this.measure);
+        clearInterval(this.checkTimer);
+        this.checkTimer = undefined;
+        this.tour(false);
         this.seen = false;
         this.measure();
+    }
+
+    // ── The checks ───────────────────────────────────────────────────────────
+
+    private checkTimer?: ReturnType<typeof setInterval>;
+    /** What each card's moving parts looked like at the last look, and for how many looks they've been the same */
+    private watched = new WeakMap<Element, { sig: string; same: number }>();
+    private lastFrame: number | null = null;
+    private webgl2: boolean | null | undefined;
+
+    /** The page as it is now, for the checks (dev-checks.ts): each card from outside, and Home Assistant as it came */
+    private look(): Seen {
+        const hass = this.hass();
+        const base = hass ? devBase(hass) : undefined;
+        const cards = [...devCards()].map(card => {
+            const root = card.querySelector<HTMLElement>('.animated-weather-card');
+            // What should move, where it is and how much of it shows: the same twice over means nothing moved
+            const parts = [...card.querySelectorAll<HTMLElement>(MOVING)].slice(0, 24);
+            const sig = parts.map(el => `${el.style.transform}|${el.style.opacity}`).join(';');
+            const before = this.watched.get(card);
+            const same = before && before.sig === sig ? before.same + 1 : 0;
+            this.watched.set(card, { sig, same });
+            return {
+                kind: card.devKind, config: (card.devConfig() ?? {}) as Record<string, unknown>, motion: card.devMotion?.(),
+                moved: parts.length ? same < STUCK_LOOKS : null, fc: root?.dataset.fc, note: root?.dataset.note,
+            };
+        });
+        const frame = (window.AnimatedWeatherCardGsap as unknown as { ticker?: { frame?: number } } | undefined)?.ticker?.frame;
+        const ticking = typeof frame !== 'number' || this.lastFrame === null ? null : frame !== this.lastFrame;
+        if (typeof frame === 'number') this.lastFrame = frame;
+        if (this.webgl2 === undefined) {
+            try { this.webgl2 = !!document.createElement('canvas').getContext('webgl2'); } catch { this.webgl2 = null; }
+        }
+        // The main bundle at more than one address is the card loaded twice: its <script>s, as Home Assistant adds a
+        // resource, and what the page has fetched besides
+        const main = /\/animated-weather-card(\.min)?\.js$/;
+        const addresses = new Set([...document.querySelectorAll<HTMLScriptElement>('script[src]')].map(s => s.src.split('?')[0]).filter(src => main.test(src)));
+        try {
+            for (const e of performance.getEntriesByType('resource')) { const name = e.name.split('?')[0]; if (main.test(name)) addresses.add(name); }
+        } catch { /* no resource timings here */ }
+        const mains = Math.max(1, addresses.size);
+        return {
+            cards, states: (base?.states ?? {}) as Seen['states'], components: base?.config?.components ?? [], haVersion: base?.config?.version,
+            page: { hidden: document.hidden, focused: document.hasFocus(), reduced: !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches },
+            ticking, files: window.AnimatedWeatherCardFiles ?? {}, mainScripts: mains,
+            versions: { card: window.AnimatedWeatherCardVersion, dev: CARD_VERSION }, webgl2: this.webgl2 ?? null,
+        };
+    }
+
+    private seenNow?: Seen;
+    private checksNow: Check[] = [];
+    /** Look at the page and write what the checks make of it, each row in place */
+    private tellChecks = (): void => {
+        const list = this.root.querySelector('.checks');
+        if (!list) return;
+        const seen = this.seenNow = this.look();
+        const checks = this.checksNow = runChecks(seen);
+        const rows = new Map([...list.children].map(li => [(li as HTMLElement).dataset.id, li as HTMLElement]));
+        checks.forEach((check, at) => {
+            let row = rows.get(check.id);
+            if (!row) {
+                row = document.createElement('li');
+                row.dataset.id = check.id;
+                row.innerHTML = '<span class="c-mark"></span><div class="c-text"><div class="c-head"><span class="c-title"></span><span class="c-level"></span></div><div class="c-lines"></div></div>';
+            }
+            rows.delete(check.id);
+            if (list.children[at] !== row) list.insertBefore(row, list.children[at] ?? null);
+            if (row.dataset.level !== check.level) { row.dataset.level = check.level; row.querySelector('.c-mark')!.innerHTML = ICONS[check.level]; }
+            text(row.querySelector('.c-title')!, check.title);
+            text(row.querySelector('.c-level')!, LEVEL_WORDS[check.level]);
+            const lines = row.querySelector('.c-lines')!;
+            while (lines.children.length > check.lines.length) lines.lastElementChild!.remove();
+            check.lines.forEach((line, n) => {
+                const el = lines.children[n] ?? lines.appendChild(document.createElement('p'));
+                text(el, line);
+            });
+        });
+        rows.forEach(row => row.remove());
+        text(this.$('[data-sum="checks"]'), checksSummary(checks));
+        this.$('.sec[data-sec="checks"]').toggleAttribute('data-look', checks.some(c => c.level === 'look'));
+    };
+
+    /** The report for an issue, on the clipboard; where the page can't write there (plain http), in a box to copy from */
+    private async copyReport(): Promise<void> {
+        this.tellChecks();
+        if (!this.seenNow) return;
+        const report = reportText(this.seenNow, {
+            userAgent: navigator.userAgent, viewport: `${window.innerWidth} × ${window.innerHeight} at ${window.devicePixelRatio || 1}x`, language: navigator.language,
+        });
+        const box = this.$<HTMLTextAreaElement>('.report');
+        const label = this.$('.copy-label');
+        try {
+            await navigator.clipboard.writeText(report);
+            box.hidden = true;
+            text(label, 'Copied');
+        } catch {
+            box.value = report;
+            box.hidden = false;
+            box.focus();
+            box.select();
+            text(label, 'Select and copy below');
+        }
+        clearTimeout(this.copied);
+        this.copied = setTimeout(() => text(label, 'Copy a report'), 2400);
+    }
+    private copied?: ReturnType<typeof setTimeout>;
+
+    // ── The tests ────────────────────────────────────────────────────────────
+
+    private touring?: ReturnType<typeof setInterval>;
+    /** Every weather in turn, a few seconds each, until it's pressed again or the card leaves */
+    private tour(on: boolean): void {
+        clearInterval(this.touring);
+        this.touring = undefined;
+        if (on) {
+            const next = () => this.world.set({ sky: DEV_SKIES[(DEV_SKIES.indexOf(this.world.state.sky) + 1) % DEV_SKIES.length] });
+            next();
+            this.touring = setInterval(next, TOUR_STEP_MS);
+        }
+        const button = this.root.querySelector('.tour');
+        button?.setAttribute('aria-pressed', String(on));
+        const label = this.root.querySelector('.tour-label');
+        if (label) text(label, on ? 'Stop the tour' : 'Tour the weather');
     }
 
     // ── The markup, once ────────────────────────────────────────────────────
@@ -162,14 +332,11 @@ class DevPanel implements DevCardView {
               ${seg<DevSource>('source', 'Weather', [['sim', 'Simulated'], ['live', 'Live']])}
               <span class="driving"></span>
             </div>
-            <section class="sec" data-sim>
-              <h3 id="dc-cond">Condition</h3>
-              <div class="keys" role="radiogroup" aria-labelledby="dc-cond">${keys}</div>
-            </section>
-            <section class="sec time" data-sim>
-              <div class="sec-head"><h3 id="dc-time">Time</h3><span class="t-value"></span><button type="button" class="link now">Now</button></div>
+            <p class="hint live-note" hidden>Every card shows your own Home Assistant. The tests and the checks work here too.</p>
+            ${sec('cond', 'Condition', `<div class="keys" role="radiogroup" aria-label="Condition">${keys}</div>`)}
+            ${sec('time', 'Time', `
               <div class="scrub">
-                <input type="range" min="0" max="1439" step="5" aria-labelledby="dc-time">
+                <input type="range" min="0" max="1439" step="5" aria-label="Time of day">
                 <div class="track">
                   <svg class="sky-path" viewBox="0 0 1000 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
                     <line class="horizon" x1="0" x2="1000" y1="78" y2="78"/>
@@ -186,25 +353,39 @@ class DevPanel implements DevCardView {
                 <button type="button" class="icon-btn day-next" aria-label="The day after">${ICONS.next}</button>
                 <span class="d-moon"><span class="d-moon-icon"></span><span class="d-moon-name"></span></span>
               </div>
-              <p class="t-note" hidden>Time travel moves every card's clock, so it works while the dev card drives every card (cards: all).</p>
-            </section>
-            <details class="sec readings" data-sim>
-              <summary><h3>Readings</h3><span class="r-hint">Fill the weather entity and the sensors each card names</span></summary>
-              <div class="r-grid">${readings}</div>
-            </details>
-            <section class="sec" data-sim>
-              <h3 id="dc-season">Season</h3>
+              <div class="jumps" role="group" aria-label="Go to">
+                <button type="button" class="link now">Now</button>
+                <button type="button" class="link" data-jump="rise">Sunrise</button>
+                <button type="button" class="link" data-jump="noon">Noon</button>
+                <button type="button" class="link" data-jump="set">Sunset</button>
+                <button type="button" class="link" data-jump="night">Midnight</button>
+              </div>
+              <p class="t-note" hidden>Time travel moves every card's clock, so it works while the dev card drives every card (cards: all).</p>`, 'time')}
+            ${sec('readings', 'Readings', `<p class="hint">They fill the weather entity and the sensors each card names.</p><div class="r-grid">${readings}</div>`, 'readings')}
+            ${sec('season', 'Season', `
               ${seg<DevSeason>('season', 'Season', [['calendar', 'Calendar'], ['christmas', 'Christmas'], ['new_year', 'New Year'], ['halloween', 'Halloween'], ['meteors', 'Meteor showers'], ['national_day', 'National day'], ['lanterns', 'Lanterns'], ['fireflies', 'Fireflies'], ['aurora', 'Aurora']])}
-              <p class="r-hint season-note"></p>
-            </section>
-            <section class="sec pair" data-sim>
-              <div><h3 id="dc-fc">Forecast</h3>${seg<DevShape>('shape', 'Forecast', [['full', 'Hours and days'], ['daily', 'Days'], ['none', 'None']])}</div>
-              <div><h3 id="dc-notes">Notes</h3>${seg<DevNotes>('notes', 'Notes', [['samples', 'Samples'], ['ai', 'Your AI']])}</div>
-            </section>
+              <p class="hint season-note"></p>`)}
+            ${sec('data', 'Forecast and notes', `<div class="pair">
+              <div><h4 id="dc-fc">Forecast</h4>${seg<DevShape>('shape', 'Forecast', [['full', 'Hours and days'], ['daily', 'Days'], ['none', 'None']])}</div>
+              <div><h4 id="dc-notes">Notes</h4>${seg<DevNotes>('notes', 'Notes', [['samples', 'Samples'], ['ai', 'Your AI']])}</div>
+            </div>`)}
+            ${sec('tests', 'Tests', `
+              <div class="tests">
+                <button type="button" class="btn fly">${ICONS.plane}<span>Fly a plane</span></button>
+                <button type="button" class="btn fly-three">${ICONS.plane}<span>Three at one height</span></button>
+                <button type="button" class="btn fly-season" hidden>${ICONS.spark}<span class="fly-season-label"></span></button>
+                <button type="button" class="btn tour" aria-pressed="false">${ICONS.tour}<span class="tour-label">Tour the weather</span></button>
+              </div>
+              <p class="hint tests-note"></p>`, '', false)}
+            ${sec('checks', 'Checks', `
+              <ul class="checks"></ul>
+              <div class="report-bar">
+                <button type="button" class="btn copy">${ICONS.copy}<span class="copy-label">Copy a report</span></button>
+                <span class="hint">For an issue: versions, the browser, each card's options and these checks, with no entity names or places.</span>
+              </div>
+              <textarea class="report" readonly hidden aria-label="The report, to copy" rows="6"></textarea>`, '', false)}
           </div>
           <footer class="foot">
-            <button type="button" class="btn fly">${ICONS.plane}<span>Fly a plane</span></button>
-            <button type="button" class="btn fly-season" hidden>${ICONS.spark}<span class="fly-season-label"></span></button>
             <button type="button" class="btn pause" aria-pressed="false"><span class="pause-icon"></span><span class="pause-label"></span></button>
             <span class="perf" aria-live="off"></span>
           </footer>
@@ -261,8 +442,25 @@ class DevPanel implements DevCardView {
             if (step) this.stepReading(id, Number(step.dataset.d));
         });
         this.$('.fly').addEventListener('click', () => w.fly());
+        this.$('.fly-three').addEventListener('click', () => w.fly(3));
         this.$('.fly-season').addEventListener('click', () => w.flySeason());
+        this.$('.tour').addEventListener('click', () => this.tour(!this.touring));
+        this.$('.copy').addEventListener('click', () => { void this.copyReport(); });
         this.$('.pause').addEventListener('click', () => { w.pause(!w.paused()); this.sync(); });
+        this.$('.jumps').addEventListener('click', e => {
+            const to = (e.target as HTMLElement).closest<HTMLElement>('[data-jump]')?.dataset.jump as keyof DevPanel['jumps'] | undefined;
+            if (to && this.jumps[to] !== null) this.timeTo(this.jumps[to]!);
+        });
+
+        // The sections left open in this browser, and each one's change kept there
+        const open = openSections();
+        this.root.querySelectorAll<HTMLDetailsElement>('details.sec').forEach(section => {
+            section.open = open.includes(section.dataset.sec!);
+            section.addEventListener('toggle', () => {
+                const now = [...this.root.querySelectorAll<HTMLDetailsElement>('details.sec')].filter(d => d.open).map(d => d.dataset.sec!);
+                try { localStorage.setItem(OPEN_KEY, JSON.stringify(now)); } catch { /* private mode: they stay as they are for this visit */ }
+            });
+        });
     }
 
     /** Arrows move through a radio group and pick, as a native one does */
@@ -332,9 +530,14 @@ class DevPanel implements DevCardView {
             return null;
         };
         const fmt = (d: Date | null) => d ? this.clock(d) : '–';
-        this.$('.t-rise').textContent = `Sunrise ${fmt(cross(true))}`;
-        this.$('.t-set').textContent = `Sunset ${fmt(cross(false))}`;
+        const rise = cross(true), set = cross(false);
+        this.$('.t-rise').textContent = `Sunrise ${fmt(rise)}`;
+        this.$('.t-set').textContent = `Sunset ${fmt(set)}`;
+        // Where the Time section's buttons go: a few minutes past each crossing, so the sky has turned
+        const minute = (d: Date | null, past: number) => d ? Math.min(1439, Math.max(0, Math.round((d.getTime() - start) / MINUTE) + past)) : null;
+        this.jumps = { rise: minute(rise, 0), noon: samples.indexOf(Math.max(...samples)) * 10, set: minute(set, 0), night: 0 };
     }
+    private jumps: { rise: number | null; noon: number | null; set: number | null; night: number | null } = { rise: null, noon: 720, set: null, night: 0 };
     private yOf: (e: number) => number = () => 78;
     private samples: number[] = [];
 
@@ -349,7 +552,7 @@ class DevPanel implements DevCardView {
         dot.toggleAttribute('data-down', e < -0.833);
         this.$('.needle').setAttribute('x1', String(x * 10));
         this.$('.needle').setAttribute('x2', String(x * 10));
-        text(this.$('.t-value'), this.clock(new Date(cardDate().getTime() + (minute - this.minuteNow()) * MINUTE)));
+        text(this.$('[data-sum="time"]'), this.clock(new Date(cardDate().getTime() + (minute - this.minuteNow()) * MINUTE)));
     }
 
     private clock(d: Date): string {
@@ -382,6 +585,9 @@ class DevPanel implements DevCardView {
         const mode = this.shell.devCardConfig?.cards === 'dev_mode' ? ' in dev mode' : '';
         text(this.$('.driving'), sim ? `Driving ${driven} card${driven === 1 ? '' : 's'}${mode}` : `${driven ? `${driven} on the dev card's weather, the rest` : 'Every card'} on yours`);
         this.root.querySelectorAll<HTMLElement>('[data-sim]').forEach(el => el.toggleAttribute('data-off', !sim));
+        // Live has no world of the dev card's to set: its sections step out, and a line says so
+        this.$('.body').toggleAttribute('data-live', !sim);
+        this.$('.live-note').hidden = sim;
         this.root.querySelectorAll<HTMLButtonElement>('[data-sim] button, [data-sim] input').forEach(el => { el.disabled = !sim; });
 
         const now = w.now(hass);
@@ -427,6 +633,30 @@ class DevPanel implements DevCardView {
             const a = row.querySelector<HTMLButtonElement>('.r-auto');
             if (a) a.hidden = !!auto;
         });
+
+        // What each section is set to, for when it's folded
+        const sum = (id: string, value: string) => text(this.$(`[data-sum="${id}"]`), value);
+        sum('cond', sim ? SKY_LABELS[s.sky] : 'Your weather');
+        if (!sim) sum('time', 'Now');
+        const byHand = (Object.keys(READINGS) as Reading[]).filter(id => READINGS[id].auto && s[id] !== null).length;
+        sum('readings', !sim ? 'Yours' : byHand ? `${byHand} set by hand` : 'Following the weather');
+        sum('season', sim ? SEASON_LABELS[s.season] : 'Each card\'s own');
+        sum('data', sim ? `${SHAPE_LABELS[s.shape]}${s.notes === 'ai' ? ' · your AI' : ''}` : 'Yours');
+        sum('tests', this.touring ? 'Touring the weather' : 'Planes and a tour');
+        this.root.querySelectorAll<HTMLButtonElement>('[data-jump]').forEach(b => {
+            b.disabled = !sim || !clock || this.jumps[b.dataset.jump as keyof DevPanel['jumps']] === null;
+        });
+
+        // The tests: a plane needs a card that can show one, and the tour the simulated weather
+        const canFly = w.canFly();
+        this.$<HTMLButtonElement>('.fly').disabled = !canFly;
+        this.$<HTMLButtonElement>('.fly-three').disabled = !canFly;
+        const tourButton = this.$<HTMLButtonElement>('.tour');
+        tourButton.disabled = !sim;
+        if (!sim && this.touring) this.tour(false);
+        text(this.$('.tests-note'), !canFly ? 'No weather card on this page to fly a plane over.'
+            : !sim ? 'Planes fly over your own weather. The tour needs the simulated weather.'
+                : 'Three at one height should each take a lane of their own. The tour shows each weather for four seconds.');
 
         // The foot
         const paused = w.paused();

@@ -48,7 +48,7 @@ export const TIME_THRESHOLDS = {
     UPDATE_INTERVAL: 300000 // 5 minutes in milliseconds
 };
 
-export const CARD_VERSION = '1.6.0';
+export const CARD_VERSION = '1.6.1';
 
 // Day/Night color schemes for animations
 export const DAY_NIGHT_ANIMATION_COLORS = {

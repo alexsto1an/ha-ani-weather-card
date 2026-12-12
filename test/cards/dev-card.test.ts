@@ -412,6 +412,121 @@ describe('the note writer', () => {
 });
 
 describe('the dev card', () => {
+    const devCard = async (hass: HomeAssistant) => {
+        const dev = document.createElement('animated-weather-dev-card') as HTMLElement & { setConfig(c: object): void; hass: HomeAssistant };
+        dev.setConfig({ type: 'custom:animated-weather-dev-card' });
+        dev.hass = hass;
+        document.body.append(dev);
+        await frames();
+        return dev.shadowRoot!;
+    };
+    const checkRows = (root: ShadowRoot) => Object.fromEntries([...root.querySelectorAll<HTMLElement>('.checks li')].map(li =>
+        [li.dataset.id, { level: li.dataset.level, lines: [...li.querySelectorAll('.c-lines p')].map(p => p.textContent) }]));
+
+    it('folds into sections that say what they\'re set to, and remembers which are open', async () => {
+        localStorage.removeItem('animated-weather-card:dev-open');
+        const hass = baseHass();
+        mount({ entity: 'weather.home' }, hass);
+        const root = await devCard(hass);
+        const sections = [...root.querySelectorAll<HTMLDetailsElement>('details.sec')];
+        expect(sections.map(d => d.dataset.sec)).toEqual(['cond', 'time', 'readings', 'season', 'data', 'tests', 'checks']);
+        // The weather alone is open on a first visit
+        expect(sections.filter(d => d.open).map(d => d.dataset.sec)).toEqual(['cond']);
+        const sum = (id: string) => root.querySelector(`[data-sum="${id}"]`)?.textContent;
+        expect([sum('cond'), sum('readings'), sum('season'), sum('data')]).toEqual(['Partly cloudy', 'Following the weather', 'By the calendar', 'Hours and days']);
+        expect(sum('time')).toMatch(/\d:\d\d/);
+        world.set({ sky: 'snowy', season: 'christmas', shape: 'daily', notes: 'ai', temp: 3 });
+        await frames();
+        expect([sum('cond'), sum('readings'), sum('season'), sum('data')]).toEqual(['Snow', '1 set by hand', 'Christmas', 'Days only · your AI']);
+        // Opening one is kept for the next visit
+        const checks = sections.find(d => d.dataset.sec === 'checks')!;
+        checks.open = true;
+        checks.dispatchEvent(new Event('toggle'));
+        expect(JSON.parse(localStorage.getItem('animated-weather-card:dev-open')!)).toEqual(['cond', 'checks']);
+        document.querySelector('animated-weather-dev-card')!.remove();
+        const again = await devCard(hass);
+        expect([...again.querySelectorAll<HTMLDetailsElement>('details.sec')].filter(d => d.open).map(d => d.dataset.sec)).toEqual(['cond', 'checks']);
+        localStorage.removeItem('animated-weather-card:dev-open');
+    });
+
+    it('checks the page: what moves and why not, the entities, and says so in a row each', async () => {
+        const hass = baseHass();
+        const moving = mount({ entity: 'weather.home' }, hass) as Card & { devMotion(): string };
+        const off = mount({ entity: 'weather.gone', animate: false }, hass) as Card & { devMotion(): string };
+        const forecast = mount({ entity: 'weather.home' }, hass, 'animated-forecast-card') as Card & { devMotion(): string };
+        expect([moving.devMotion(), off.devMotion(), forecast.devMotion()]).toEqual(['moving', 'off', 'sky']);
+        const root = await devCard(hass);
+        const rows = checkRows(root);
+        expect(rows.motion.level).toBe('fine');
+        expect(rows.motion.lines).toEqual([
+            '1 card moving.',
+            'Weather card (weather.gone): still (animate is off).',
+            'Forecast card (weather.home): still (a forecast card without weather_effects shows its sky alone).',
+        ]);
+        // Home Assistant as it came, not the simulated world, which has every weather entity
+        expect(rows.weather).toEqual({ level: 'look', lines: ['Weather card (weather.gone): weather.gone isn\'t in Home Assistant.'] });
+        expect(root.querySelector('[data-sum="checks"]')?.textContent).toBe('1 to look at');
+        expect(root.querySelector('.sec[data-sec="checks"]')?.hasAttribute('data-look')).toBe(true);
+        expect(root.querySelector('.checks li[data-id="weather"] .c-level')?.textContent).toBe('Look at this');
+        // The dev card's Pause all, as each card tells it
+        world.pause(true);
+        expect(moving.devMotion()).toBe('paused');
+        world.pause(false);
+        expect(moving.devMotion()).toBe('moving');
+    });
+
+    it('has quick tests: a plane, three at one height, and a tour of the weather', async () => {
+        const hass = baseHass();
+        const card = mount({ entity: 'weather.home' }, hass) as Card & { flyOver(f: unknown[]): void };
+        const flown: { altitudeFt: number | null }[][] = [];
+        card.flyOver = flights => { flown.push(flights as { altitudeFt: number | null }[]); };
+        const root = await devCard(hass);
+        vi.useFakeTimers();
+        (root.querySelector('.fly') as HTMLElement).click();
+        (root.querySelector('.fly-three') as HTMLElement).click();
+        expect(flown.map(f => f.length)).toEqual([1, 3]);
+        expect(new Set(flown[1].map(f => f.altitudeFt)).size).toBe(1);
+        // The tour: the next weather at once, another every four seconds, until it's pressed again
+        const tour = root.querySelector('.tour') as HTMLElement;
+        world.set({ sky: 'clear' });
+        tour.click();
+        expect(tour.getAttribute('aria-pressed')).toBe('true');
+        expect(world.state.sky).toBe('partlycloudy');
+        vi.advanceTimersByTime(4000);
+        expect(world.state.sky).toBe('cloudy');
+        tour.click();
+        vi.advanceTimersByTime(12000);
+        expect(world.state.sky).toBe('cloudy');
+        expect(tour.getAttribute('aria-pressed')).toBe('false');
+        // Live has no weather of the dev card's to tour
+        world.set({ source: 'live' });
+        // The world tells its watchers on the next frame, which the fake clock holds
+        vi.advanceTimersByTime(50);
+        expect((tour as HTMLButtonElement).disabled).toBe(true);
+        expect((root.querySelector('.fly') as HTMLButtonElement).disabled).toBe(false);
+        vi.useRealTimers();
+    });
+
+    it('goes to sunrise, noon, sunset and midnight, and copies a report with no entity in it', async () => {
+        const hass = baseHass();
+        mount({ entity: 'weather.home', uv_entity: 'sensor.my_uv', name: 'Home', latitude: 44.6, longitude: 26.1 }, hass);
+        const root = await devCard(hass);
+        (root.querySelector('[data-jump="night"]') as HTMLElement).click();
+        expect(new Date(Date.now() + world.state.offset * 60_000).getUTCHours() * 60 + new Date(Date.now() + world.state.offset * 60_000).getUTCMinutes()).toBeLessThan(6);
+        (root.querySelector('.now') as HTMLElement).click();
+        expect(world.state.offset).toBe(0);
+        // No clipboard here, as on a dashboard served over plain http: the report is shown to copy from
+        (root.querySelector('.copy') as HTMLElement).click();
+        await frames();
+        const box = root.querySelector('.report') as HTMLTextAreaElement;
+        expect(box.hidden).toBe(false);
+        expect(box.value).toContain('Animated Weather Card');
+        expect(box.value).toContain('[LOOK] Sensors');
+        expect(box.value).toContain('latitude: set');
+        expect(box.value).not.toMatch(/sensor\.my_uv|weather\.home|44\.6|26\.1/);
+        expect(box.value).toContain('sensor.…');
+    });
+
     it('draws the world and changes it: the weather, the source, a reading, the time', async () => {
         const hass = baseHass();
         mount({ entity: 'weather.home' }, hass);

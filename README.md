@@ -1133,6 +1133,8 @@ Check these, in order:
 2. On Android, animations are turned off for developers: Settings → System → Developer options → **Animator duration scale** set to **Animation off**. The Companion app and Chrome read that as reduced motion, though the accessibility switch says otherwise. Set it to **1x**, then close the app and open it again.
 3. `animate` is `false`.
 
+If it's none of those, add the [dev card](#the-dev-card) to the dashboard for a moment (`type: custom:animated-weather-dev-card`) and open **Checks**. It says which cards move and what holds the others: reduced motion, a hidden tab, a card that's off screen, or a window in the background. It finds missing files, entities and forecasts too.
+
 **The settings panel stays empty**
 `animated-weather-card-editor.js` must be in the same folder as `animated-weather-card.js`.
 
@@ -1190,7 +1192,11 @@ The dev card drives every Animated Weather card on its dashboard: they read its 
 - **Forecast:** hours and days, days only, or none.
 - **Notes:** sample notes, or your own AI Task. Either way they stay apart from the notes your other screens show.
 - **Season** shows Christmas, the New Year, Halloween, the meteor showers, a national day's fireworks, sky lanterns, fireflies or the aurora on every card it drives, whatever the date and whatever the card's own `seasonal` says, and where there's something to send, adds a button that does it at once: the sleigh, the witch, a volley, a shooting star, a lantern. **Calendar** leaves each card its own.
-- **Live** gives the cards your own weather back. **Fly a plane** and **Pause all** work on both.
+- **Live** gives the cards your own weather back. The tests' planes, the checks and **Pause all** work on both.
+- **Tests:** **Fly a plane** sends one across every weather card; **Three at one height** sends three that have to keep clear of each other; **Tour the weather** shows each condition for four seconds until you stop it; and with a season picked, a button sends what it flies or fires.
+- **Checks** looks at the page for what usually goes wrong and names the card each finding is about: a card that's still and why (reduced motion, a hidden tab, off screen, `animate` off), or one that should be moving and isn't; the card loaded twice, a file that didn't load, an old copy in a cache; an entity that isn't in Home Assistant or isn't reporting; a forecast with no hourly row and whether that's the entity or the card's height; a note with no AI Task, no entity or no room; and whether the browser has WebGL 2. **Copy a report** puts the versions, the browser, each card's options and the findings on the clipboard for an issue, with no entity names, places or notes in it.
+
+Each section folds, and says what it's set to while it's closed. The ones you leave open stay open in this browser.
 
 Every card on its simulated weather says **Simulated** in its corner, so none is taken for your real weather; on Live, the cards are yours and unmarked. Take the dev card off the dashboard and the cards are back on your weather. What it's set to stays in this browser. It's in YAML only, not the card picker, whose live preview would take over the dashboard behind it.
 

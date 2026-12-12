@@ -654,6 +654,10 @@ declare global {
         /** The page's forecast subscriptions, made by the first bundle that asks (forecast-data.ts) */
         AnimatedWeatherCardForecasts?: import('./forecast-data').ForecastHub;
         animatedWeatherCardBannerShown?: boolean;
+        /** The main bundle's version, for the dev card to compare with its own (an old copy in a cache) */
+        AnimatedWeatherCardVersion?: string;
+        /** How each of the other bundles' loads stands, by file name (bundles.ts), for the dev card's checks */
+        AnimatedWeatherCardFiles?: Record<string, 'loading' | 'ready' | 'failed'>;
         loadCardHelpers?: () => Promise<{
             createCardElement: (config: Record<string, any>) => HTMLElement;
             createConfigElement: (type: string) => HTMLElement;

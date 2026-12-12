@@ -71,7 +71,7 @@ import { HOUR_EVENT, type HourLink } from './hour-link';
 import { clearStarsFromWords, drawNight, showStars, starCount, wordBoxes } from './stars-animation';
 import { cardNow, cardDate } from './clock';
 import { LIGHT_SEASONS, dateParts, leafSeason, seasonalOf, seasonsOn, type SeasonEffect, type SeasonPlace, type SeasonsOverlay } from './seasons';
-import { AnimatedWeatherDevCard, DEV_ENTITY, DEV_EVENT, devBase, devCards, devMarked, devOffset, devSeason, devSee, loadDevWorld, type DevCard, type DevConfig } from './dev-link';
+import { AnimatedWeatherDevCard, DEV_ENTITY, DEV_EVENT, devBase, devCards, devMarked, devOffset, devSeason, devSee, loadDevWorld, type DevCard, type DevConfig, type DevMotion } from './dev-link';
 
 registerSkyProperties();
 
@@ -2100,6 +2100,23 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     }
 
     /**
+     * For the dev card: whether this card's weather moves, and when it doesn't, the one reason that holds it, the
+     * card's own choices first (a still sky), then what pauses it. Not the view that opens on tap, which is no card
+     * on the dashboard.
+     */
+    devMotion(): DevMotion | undefined {
+        if (this.surface === 'view') return undefined;
+        if (this.config?.animate === false) return 'off';
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 'reduced';
+        if (!this.weatherShown()) return 'sky';
+        if (this.wasManuallyPaused) return 'paused';
+        if (this.tabHidden) return 'hidden';
+        if (this.offscreen) return 'offscreen';
+        if (this.config?.auto_pause && this.windowBlurred) return 'background';
+        return 'moving';
+    }
+
+    /**
      * Pause while nobody can see the card: the tab is hidden, the card is
      * scrolled off-screen, or (with auto_pause) the browser window is in
      * the background. A manual pause from the dev card always wins.
@@ -2572,6 +2589,7 @@ window.customCards.push({
 
 // The banner, once per page, in the card's own colours: its name on a clear
 // day's sky, its version in the sun's warm light
+window.AnimatedWeatherCardVersion = CARD_VERSION;
 if (!window.animatedWeatherCardBannerShown) {
     window.animatedWeatherCardBannerShown = true;
 

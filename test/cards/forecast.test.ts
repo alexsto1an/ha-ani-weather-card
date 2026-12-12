@@ -1156,8 +1156,11 @@ describe('the time as the big value (hero: clock), and the date (show_date)', ()
         slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true }));
         // The spring home takes about half a second, and many more frames on a busy machine
         await until(() => !card.querySelector('.animated-weather-card')!.hasAttribute('data-awc-away'));
+        // The clock turns on its own timer, so just after a minute turns it can still show the one before
+        const shown = clockText(card);
         const now = new Date();
-        expect(clockText(card)).toBe(`${two(now.getHours())}:${two(now.getMinutes())}`);
+        const times = [now, new Date(now.getTime() - 60_000)].map(t => `${two(t.getHours())}:${two(t.getMinutes())}`);
+        expect(times).toContain(shown);
     });
 
     it('the date follows the time on the location line, leads it when the time is the hero, and joins the compact strip\'s quiet line', async () => {

@@ -2,6 +2,11 @@
 
 const bundleLoads = new Map<string, Promise<void>>();
 
+/** How each of the other bundles' loads stands, by file name, for the dev card's checks: a failed one is otherwise a line in the console */
+function note(name: string, state: 'loading' | 'ready' | 'failed'): void {
+    (window.AnimatedWeatherCardFiles ??= {})[name] = state;
+}
+
 /**
  * Load another of this card's bundles from the folder the main bundle was
  * loaded from, once. isReady says whether it registered what it brings.
@@ -28,8 +33,9 @@ export function loadSiblingBundle(name: string, isReady: () => boolean): Promise
         script.onerror = () => reject(new Error(`Failed to load ${url}`));
         document.head.appendChild(script);
     });
+    note(name, 'loading');
     // A failed load can be retried later (e.g. after a network blip)
-    load.catch(() => bundleLoads.delete(name));
+    load.then(() => note(name, 'ready'), () => { note(name, 'failed'); bundleLoads.delete(name); });
     bundleLoads.set(name, load);
     return load;
 }

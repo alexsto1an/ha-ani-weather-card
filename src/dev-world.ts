@@ -346,18 +346,28 @@ export class World implements DevWorld {
      * A plane over every card: in the simulated world, through the flights sensor of a card that names one (its
      * tracker sees a new flight), and straight over the others; live, straight over every weather card
      */
-    fly(): void {
-        const raw = nextFlight(this.flown++);
-        const info = normalizeFlight(raw);
+    fly(count = 1): void {
+        // One: the next of the sample traffic. Several: light aircraft at one height and pace, which have to keep clear of each other
+        const raws = count === 1 ? [nextFlight(this.flown++)] : Array.from({ length: count }, (_, i) => ({
+            ...nextFlight(this.flown++), flight_number: '', callsign: `CSAZ${'TUVWXYZ'[i % 7]}`, aircraft_code: i % 2 ? 'C208' : 'C172',
+            airport_origin_city: '', airport_origin_code_iata: '', airport_destination_city: '', airport_destination_code_iata: '',
+            heading: 90, altitude: 2500, ground_speed: 110, vertical_speed: 0,
+        }));
+        const infos = raws.map(normalizeFlight).filter((f): f is NonNullable<typeof f> => !!f);
         const sim = this.state.source === 'sim';
-        if (sim) { this.flights = [raw]; this.changed(); }
-        if (!info) return;
+        if (sim) { this.flights = raws; this.changed(); }
+        if (!infos.length) return;
         for (const card of devCards()) {
             if (card.devKind === 'tracker' || !card.flyOver) continue;
             const c = card.devConfig();
             if (sim && c?.flights_entity && this.wants(c)) continue;
-            card.flyOver([info]);
+            card.flyOver(infos);
         }
+    }
+
+    /** Whether any card on the page can show a plane */
+    canFly(): boolean {
+        return [...devCards()].some(card => card.devKind !== 'tracker' && !!card.flyOver);
     }
 
     /** Pause or resume every card on the page, as a manual pause */
