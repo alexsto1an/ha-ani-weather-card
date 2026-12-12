@@ -963,7 +963,7 @@ sunset_hour: 19
 | `disable_lightning_shake` | `false` | Turn off the card's small jolt on lightning strikes |
 | `cloud_shapes` | `varied` | The clouds' outlines. `varied` gives a sky several kinds of cloud; `original` makes every cloud the one shape the card had at first |
 | `auto_pause` | `false` | Also pause while the browser window is in the background. Cards always pause while the tab is hidden or the card is off-screen |
-| `max_fps` | — | Cap GSAP and WebGL animation frame rate (`10`–`60` fps) for low-powered panels; out-of-range values leave the frame rate uncapped. The lowest `max_fps` on a dashboard applies to every card on it |
+| `max_fps` | — | A cap on the weather's frame rate, `10` to `60`, for wall panels and kiosks that run hot at the display's full rate: rain, snow, clouds, wind and planes are redrawn that often at most, WebGL precipitation included. Any other value leaves it uncapped. The lowest `max_fps` on a dashboard applies to every card on it. The sun's light, the stars' twinkle and the seasons' lights aren't capped |
 | `dev_mode` | `false` | The card always runs on the [dev card](#the-dev-card)'s simulated weather, and needs no `entity`. It says **Simulated** in its corner. Without a dev card on the dashboard, it shows the weather the dev card was last set to in this browser (partly cloudy until then) at the real time; set to Live, a card with an `entity` of its own shows it. Needs `animated-weather-card-dev.js` |
 
 **Day and night**
