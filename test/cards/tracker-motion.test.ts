@@ -47,7 +47,7 @@ describe('the sun tracker\'s sun and path', () => {
         expect($(tracker, '.st-dot')).toBe(dot);
         expect($(tracker, '.st-halo-out')).toBe(halo);
         // One headline, one path, one set of details, in that order
-        expect(Array.from($(tracker, '.st-card').children).map(el => el.className)).toEqual(['st-hero', 'st-chart', 'st-metrics']);
+        expect(Array.from($(tracker, '.st-card').children).map(el => el.className)).toEqual(['st-lights', 'st-hero', 'st-chart', 'st-metrics']);
         expect(all(tracker, '.st-chart svg')).toHaveLength(1);
     });
 

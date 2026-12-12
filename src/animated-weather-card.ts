@@ -70,7 +70,7 @@ import type { ForecastExtras, ForecastHost, Surface } from './forecast-host';
 import { HOUR_EVENT, type HourLink } from './hour-link';
 import { clearStarsFromWords, drawNight, showStars, starCount, wordBoxes } from './stars-animation';
 import { cardNow, cardDate } from './clock';
-import { dateParts, leafSeason, seasonalOf, seasonsOn, type SeasonEffect, type SeasonPlace, type SeasonsOverlay } from './seasons';
+import { LIGHT_SEASONS, dateParts, leafSeason, seasonalOf, seasonsOn, type SeasonEffect, type SeasonPlace, type SeasonsOverlay } from './seasons';
 import { AnimatedWeatherDevCard, DEV_ENTITY, DEV_EVENT, devBase, devCards, devMarked, devOffset, devSeason, devSee, loadDevWorld, type DevCard, type DevConfig } from './dev-link';
 
 registerSkyProperties();
@@ -111,6 +111,42 @@ const METRICS_ROW_SLACK_PX = 24;
 // version, and this one is left alone for it.
 window.AnimatedWeatherCardGsap = gsap as unknown as GSAP;
 
+const GSAP_DEFAULT_FPS = 240;
+const MIN_MAX_FPS = 10;
+const MAX_MAX_FPS = 60;
+const cardMaxFps = new Map<HTMLElement, number>();
+let fpsOverridden = false;
+
+function normalizeMaxFps(value: unknown): number | undefined {
+    if (value === undefined || value === null || value === '') return undefined;
+    const n = typeof value === 'number' ? value : Number(value);
+    return Number.isFinite(n) && n >= MIN_MAX_FPS && n <= MAX_MAX_FPS ? Math.round(n) : undefined;
+}
+
+function syncGsapMaxFps(host: HTMLElement, maxFps?: number): void {
+    const fps = normalizeMaxFps(maxFps);
+    if (fps !== undefined) cardMaxFps.set(host, fps);
+    else cardMaxFps.delete(host);
+
+    if (cardMaxFps.size > 0) {
+        let effective = Infinity;
+        for (const v of cardMaxFps.values()) {
+            if (v < effective) effective = v;
+        }
+        gsap.ticker.fps(effective);
+        fpsOverridden = true;
+    } else if (fpsOverridden) {
+        gsap.ticker.fps(GSAP_DEFAULT_FPS);
+        fpsOverridden = false;
+    }
+
+    const cardEl = host.querySelector('.animated-weather-card') as HTMLElement | null;
+    if (cardEl) {
+        if (fps !== undefined) cardEl.dataset.maxFps = String(fps);
+        else delete cardEl.dataset.maxFps;
+    }
+}
+
 
 /**
  * The layouts a fixed frame steps down through until nothing overflows,
@@ -132,6 +168,29 @@ export const NOTE_FIT_STEPS: ReadonlyArray<readonly [string, 'long' | 'line' | '
     ['close', 'long'],
     ['regular', 'line'],
     ['snug', 'line'],
+    ...HEIGHT_STEPS.map(height => [height, 'none'] as const),
+];
+
+/**
+ * A note from an entity (note_entity) is whatever its owner wrote, a weather
+ * integration's summary of 200 characters say, and often one text for both
+ * lengths. So where neither length fits whole, it's shown cut short at its
+ * clamp, with an ellipsis, rather than not at all: the same steps, each
+ * tried again cut (the third element) once the whole ones at its size have
+ * been, and last on a single line (`one`, data-note-cut), which is what a
+ * phone's five rows have room for. The card's own notes are written to fit,
+ * and stay whole or nothing.
+ */
+export const ENTITY_NOTE_FIT_STEPS: ReadonlyArray<readonly [string, 'long' | 'line' | 'none', ('cut' | 'one')?]> = [
+    ['regular', 'long'],
+    ['close', 'long'],
+    ['regular', 'line'],
+    ['regular', 'long', 'cut'],
+    ['close', 'long', 'cut'],
+    ['regular', 'line', 'cut'],
+    ['snug', 'line'],
+    ['snug', 'line', 'cut'],
+    ['snug', 'line', 'one'],
     ...HEIGHT_STEPS.map(height => [height, 'none'] as const),
 ];
 
@@ -239,6 +298,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     /** The gestures' actions, against the weather entity */
     private actionsConfig(): ActionsConfig {
         if (this.surface === 'view') return {};
+        if (this.backgroundOnly()) return { tap_action: { action: 'none' } };
         const actions = readActions(this.config, this.config?.entity);
         if (actions.tap_action) return actions;
         // A bedside screen opens nothing bright on a tap; tap_action still sets one
@@ -275,7 +335,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         this.markDev();
         if (this.homeHass && this.isConnected) this.hass = this.homeHass;
         // The dev card's season, picked or let go
-        if (this.isConnected && this.surface === 'card' && (this.seasonTimer || devSeason(this.config))) this.syncSeasons();
+        if (this.isConnected && this.surface !== 'view' && (this.seasonTimer || devSeason(this.config))) this.syncSeasons();
         const offset = devOffset();
         if (offset === this.devClock) return;
         this.devClock = offset;
@@ -307,8 +367,14 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         return this.surface !== 'card' || !!this.config?.show_forecast || this.config?.layout === 'nightstand';
     }
 
+    /** The sky and the weather alone, with no text (background_only); not the forecast card */
+    private backgroundOnly(): boolean {
+        return this.surface !== 'forecast' && !!this.config?.background_only;
+    }
+
     /** The forecast bundle has something to draw here */
     private extrasWanted(): boolean {
+        if (this.backgroundOnly()) return false;
         return this.forecastOn() || this.following || !!this.config?.show_clock || !!this.config?.show_date || this.heroClock();
     }
 
@@ -348,6 +414,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
      */
     private applyTextSizes(): void {
         const config = this.config ?? {};
+        if (this.backgroundOnly()) return;
         const own = this.surface === 'view' || config.layout === 'nightstand';
         // The forecast card takes the forecast's size alone, and its strip no more than it has room for
         const forecast = config.compact ? Math.min(STRIP_SIZE_MAX, forecastScale(config.forecast_size)) * TEXT_BASE_PX.forecast_size : config.forecast_size;
@@ -597,6 +664,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         // Another weather waits for its own needle
         if (this.config?.entity !== config.entity) this.following = false;
         this.config = config;
+        if (this.isConnected) syncGsapMaxFps(this, config.max_fps);
         const unitsChanged = this.unitsView.set(config);
         this.markDev();
         this.applyTextSizes();
@@ -667,6 +735,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         this.style.position = 'relative';
         this.style.display = 'block';
         this.style.height = '100%';
+        syncGsapMaxFps(this, this.config?.max_fps);
         this.shareSky();
         window.addEventListener(HOUR_EVENT, this.onNeedle);
         window.addEventListener(DEV_EVENT, this.devChanged);
@@ -804,24 +873,26 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
 
         // Compact: the hero on one line, no metric row
         const compact = !!this.config.compact;
+        const backgroundOnly = this.backgroundOnly();
         const hero = this.heroClock();
 
         // Generate custom color styles using extracted utility function
         const customColorStyles = generateCustomColorStyles(this.config);
 
         // The readings, in the list's order (readings.ts)
-        const metrics = this.rowHtml(pressureTrend);
+        const metrics = compact || backgroundOnly ? '' : this.rowHtml(pressureTrend);
 
+        const maxFps = normalizeMaxFps(this.config.max_fps);
         this.innerHTML = `
       <ha-card>
-        <div class="animated-weather-card no-transitions${this.surface === 'view' ? '' : ' loading'} ${colorPalette === 'theme' ? 'theme-colors' : ''}"${this.config.spill_particles !== false ? ' data-spill' : ''}${compact ? ' data-variant="compact"' : ''} style="${escapeHtml(customColorStyles)}">
+        <div class="animated-weather-card no-transitions${this.surface === 'view' ? '' : ' loading'} ${colorPalette === 'theme' ? 'theme-colors' : ''}"${this.config.spill_particles !== false ? ' data-spill' : ''}${maxFps !== undefined ? ` data-max-fps="${maxFps}"` : ''}${compact ? ' data-variant="compact"' : ''} style="${escapeHtml(customColorStyles)}">
           <div class="sky" aria-hidden="true"></div>
-          <div class="weather-skeleton" aria-hidden="true">
+          ${backgroundOnly ? '' : `<div class="weather-skeleton" aria-hidden="true">
             <div class="skeleton-line"></div>
             <div class="skeleton-line large"></div>
             <div class="skeleton-line medium"></div>
             <div class="skeleton-line small"></div>
-          </div>
+          </div>`}
           <div class="weather-content">
             <!-- Sky-borne animation layer (decorative) -->
             <div class="animation-layer" role="presentation" aria-hidden="true">
@@ -830,7 +901,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
               <div class="planes-layer"></div>
             </div>
 
-            <div class="weather-info" role="group" aria-label="Current weather">
+            ${backgroundOnly ? '' : `<div class="weather-info" role="group" aria-label="Current weather">
               <div class="main-weather-info">
                 ${this.locationHtml(compact, location)}
                 ${hero
@@ -845,7 +916,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
                 ${this.noteEnabled() ? this.noteHtml(this.currentNote()) : ''}
               </div>
               ${compact ? '' : metrics}
-            </div>
+            </div>`}
           </div>
 
           <!-- Precipitation and wind containers (decorative) -->
@@ -960,6 +1031,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
      * for one.
      */
     private noteEnabled(): boolean {
+        if (this.backgroundOnly()) return false;
         return !!(this.config?.note_entity || this.config?.show_note) && !this.config.compact && this.surface !== 'forecast'
             && this.config.layout !== 'nightstand';
     }
@@ -1614,7 +1686,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     /** A new list, or new labels or icons: the row alone is drawn again, and the weather goes on */
     private redrawRow(): void {
         const info = this.querySelector('.animated-weather-card .weather-info');
-        if (!info || this.config?.compact) return;
+        if (!info || this.config?.compact || this.backgroundOnly()) return;
         const old = info.querySelector(':scope > .weather-attributes');
         const html = this.rowHtml(this._pressureTrend ?? null).trim();
         if (old && html) {
@@ -1826,20 +1898,21 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     }
 
     /**
-     * The season's effects, on the weather card alone: with `seasonal` on, the calendar where the card is says which
+     * The season's effects, on the weather card: with `seasonal` on, the calendar where the card is says which
      * season runs, and the seasons bundle (animated-weather-card-seasons.js) is fetched the first time one does.
+     * The forecast card strings the season's lights and nothing else (LIGHT_SEASONS, seasonConfig); the view has none.
      * Called when the weather starts, each minute after, and when the dev card moves the clock.
      */
     private syncSeasons(): void {
         this.syncLeaves();
-        const mode = this.surface === 'card' ? seasonalOf(this.seasonConfig()?.seasonal) : 'off';
+        const mode = this.surface === 'view' ? 'off' : seasonalOf(this.seasonConfig()?.seasonal);
         // The aurora is its sensor's to turn on, with or without the seasons
         const watched = this.surface === 'card' && (!!this.config?.aurora_entity || devSeason(this.config) === 'aurora');
         if ((mode === 'off' && !watched) || !this.isConnected) { this.stopSeasons(); return; }
         this.seasonTimer ??= setInterval(() => this.syncSeasons(), 60_000);
         const date = this.seasonDate();
         const place = this.seasonPlace();
-        const on: SeasonEffect[] = seasonsOn(mode, date, place);
+        const on: SeasonEffect[] = seasonsOn(mode, date, place).filter(s => this.surface === 'card' || LIGHT_SEASONS.includes(s));
         if (watched && this.auroraStrength() > 0) on.push('aurora');
         if (!on.length) { this.seasons?.update([]); return; }
         const views = window.AnimatedWeatherCardSeasons;
@@ -1930,12 +2003,15 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     /** The card's options as its season reads them: with the dev card's season in place of the card's own, where it shows one */
     private seasonConfig(): AnimatedWeatherCardConfig | undefined {
         const season = seasonalOf(devSeason(this.config));
-        return season === 'off' || !this.config ? this.config : { ...this.config, seasonal: season };
+        const config = season === 'off' || !this.config ? this.config : { ...this.config, seasonal: season };
+        // The forecast card has the lights alone: no snow along its foot, and nothing in its sky
+        return config && this.surface === 'forecast' ? { ...config, seasonal_snow: false, seasonal_flyovers: false, seasonal_sky: false } : config;
     }
 
     /** The dev card's button: what the season flies or fires, now */
     flySeason(): void {
-        this.seasons?.show?.();
+        // The forecast card has the lights alone: nothing of its season flies
+        if (this.surface === 'card') this.seasons?.show?.();
     }
 
     /** The calendar where the card is: the place's time zone, else Home Assistant's as the profile has it, else the device's */
@@ -2009,6 +2085,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
             showLabels: this.config?.show_flight_labels !== false,
             labelMode: this.config?.flight_label,
             speed: this.config?.plane_speed,
+            underWords: this.config?.planes_under_words === true,
         });
     }
 
@@ -2106,6 +2183,7 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
     }
 
     disconnectedCallback(): void {
+        syncGsapMaxFps(this, undefined);
         this.placeView.stop();
         shareWeather(this);
         window.removeEventListener(HOUR_EVENT, this.onNeedle);
@@ -2305,17 +2383,23 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
         const compact = card.dataset.variant === 'compact';
         const condition = compact ? card.querySelector('.weather-desc') as HTMLElement | null : null;
         const note = card.querySelector('.weather-note') as HTMLElement | null;
-        // A note is shown whole or not at all: one its clamp cuts short doesn't fit
+        // A note is shown whole or not at all: one its clamp cuts short doesn't fit,
+        // but for an entity's on the steps that show it cut (ENTITY_NOTE_FIT_STEPS)
+        let cut = false;
         const overflows = () => info.scrollHeight > info.clientHeight + 1
             || (!compact && !!hero && hero.scrollHeight > hero.clientHeight + 1)
             || (!!condition && condition.scrollWidth > condition.clientWidth + 1)
-            || (!!note && !note.hidden && note.scrollHeight > note.clientHeight + 1);
+            || (!cut && !!note && !note.hidden && note.scrollHeight > note.clientHeight + 1);
         const noted = !!note && !note.hidden;
-        const steps: ReadonlyArray<readonly [string, string | undefined]> = noted ? NOTE_FIT_STEPS : HEIGHT_STEPS.map(h => [h, undefined] as const);
-        const apply = ([height, length]: readonly [string, string | undefined]) => {
+        const steps: ReadonlyArray<readonly [string, string | undefined, ('cut' | 'one')?]> = !noted ? HEIGHT_STEPS.map(h => [h, undefined] as const)
+            : this.config?.note_entity ? ENTITY_NOTE_FIT_STEPS : NOTE_FIT_STEPS;
+        const apply = ([height, length, short]: readonly [string, string | undefined, ('cut' | 'one')?]) => {
             card.dataset.height = height;
             if (length) card.dataset.note = length;
             else delete card.dataset.note;
+            cut = !!short;
+            if (short === 'one') card.dataset.noteCut = short;
+            else delete card.dataset.noteCut;
         };
         // The forecast's levels (chips, icons, the row, the turning line's line) give way before the
         // card's own steps: before its last level no step goes past compact, so the temperature never pays
@@ -2329,18 +2413,22 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
             extras?.fitted();
             return;
         }
-        for (let i = 0; i < levels.length; i++) {
-            extras.setLevel(levels[i]);
-            const last = i === levels.length - 1;
-            for (const step of steps) {
-                if (!last && !['regular', 'close', 'compact'].includes(step[0])) break;
-                apply(step);
-                if (!overflows() && (last || extras.levelOk(overflows))) {
-                    extras.fitted();
-                    return;
+        const fitLevels = (list: typeof steps): boolean => {
+            for (let i = 0; i < levels.length; i++) {
+                extras.setLevel(levels[i]);
+                const last = i === levels.length - 1;
+                for (const step of list) {
+                    if (!last && !['regular', 'close', 'compact'].includes(step[0])) break;
+                    apply(step);
+                    if (!overflows() && (last || extras.levelOk(overflows))) return true;
                 }
             }
-        }
+            return false;
+        };
+        fitLevels(steps);
+        // A note that fits at no level (one too long to show whole) has taken every level down with it, to the last,
+        // and then gone itself: the forecast is fitted again without it, so it's the note alone that gives way
+        if (noted && card.dataset.note === 'none') fitLevels(steps.filter(step => step[1] === 'none'));
         extras.fitted();
     }
 

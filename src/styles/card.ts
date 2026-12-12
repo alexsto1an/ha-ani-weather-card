@@ -515,7 +515,8 @@ ${iconBoxCss('animated-weather-card')}
           text-wrap: pretty;
           /* Whole or not at all: the fit shows a length only if all of it
              fits, and treats a clamped one as not fitting (applySizeState).
-             The clamp only stops runaway text from growing the card. */
+             The clamp stops runaway text from growing the card, and cuts
+             an entity's note short where it's too long to show whole. */
           display: -webkit-box;
           -webkit-box-orient: vertical;
           -webkit-line-clamp: 4;
@@ -526,6 +527,8 @@ ${iconBoxCss('animated-weather-card')}
         .weather-note .note-short { display: none; }
         /* Which length, or none: the fit decides (NOTE_FIT_STEPS) */
         .animated-weather-card[data-note="line"] .weather-note { -webkit-line-clamp: 2; line-clamp: 2; }
+        /* An entity's note too long for its two lines, where one is all there's room for */
+        .animated-weather-card[data-note="line"][data-note-cut="one"] .weather-note { -webkit-line-clamp: 1; line-clamp: 1; }
         .animated-weather-card[data-note="line"] .note-long { display: none; }
         .animated-weather-card[data-note="line"] .note-short { display: inline; }
         .animated-weather-card[data-note="none"] .weather-note { display: none; }

@@ -287,6 +287,8 @@ export interface AnimatedWeatherCardConfig {
     plane_speed?: number;
     /** Fly the planes already overhead when the dashboard opens (default: only those that arrive) */
     planes_on_load?: boolean;
+    /** Planes fly the whole card's height, and one the card's words would mostly hide flies the open sky under them, between the note and the readings, where there's room (default false: planes keep to the sky at the card's top, beside the temperature) */
+    planes_under_words?: boolean;
     show_attributes?: boolean;
     show_attribute_labels?: boolean;
     show_attribute_icons?: boolean;
@@ -296,6 +298,8 @@ export interface AnimatedWeatherCardConfig {
     indoor_style?: 'label' | 'icon' | 'both';
     /** One line: the temperature and condition over the moving sky */
     compact?: boolean;
+    /** Sky and weather animations only: omit text, readings, skeleton, forecast and note (overrides compact and layout: nightstand; ignored on the forecast card). No tap action in this mode */
+    background_only?: boolean;
     /** Temperatures to one decimal (1), or in whole degrees (0, the default) */
     temperature_decimals?: number;
     /** What a tap does (default: the weather entity's more-info dialog) */
@@ -359,6 +363,10 @@ export interface AnimatedWeatherCardConfig {
     /** The nightstand: red on black at night, as a bedside clock's night mode (on unless false); off, the sky stays under a veil in warm inks */
     night_red?: boolean;
     animate?: boolean;
+    /** The clouds' outlines: several kinds in one sky (varied, the default), or every cloud the card's first one (original) */
+    cloud_shapes?: 'varied' | 'original';
+    /** Cap animation frame rate (10–60 fps) for low-power / kiosk devices; out-of-range or unset uses the display refresh rate. */
+    max_fps?: number;
     auto_pause?: boolean;
     dev_mode?: boolean;
     disable_lightning_shake?: boolean;
@@ -585,6 +593,8 @@ export interface GSAPTimeline {
     isActive(): boolean;
     progress(): number;
     progress(value: number): GSAPTimeline;
+    /** Seconds played so far */
+    time(): number;
     duration(): number;
     duration(value: number): GSAPTimeline;
     totalDuration(): number;

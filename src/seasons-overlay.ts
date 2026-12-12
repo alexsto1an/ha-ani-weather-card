@@ -8,7 +8,7 @@
 // animate: false) keeps the lights, lit and still, and nothing else.
 
 import { cardNow } from './clock';
-import { christmasNight, halloweenNight, meteorShower, NEW_YEAR_AFTER_MIN, pastMidnight, seasonalOf, type SeasonEffect, type SeasonsHost, type SeasonsOverlay, type ShowerName } from './seasons';
+import { christmasNight, halloweenNight, meteorShower, NEW_YEAR_AFTER_MIN, pastMidnight, seasonalOf, type LightsHost, type LightsOverlay, type Season, type SeasonEffect, type SeasonsHost, type SeasonsOverlay, type ShowerName } from './seasons';
 import type { GSAPTimeline } from './types';
 
 /**
@@ -962,12 +962,7 @@ class Overlay implements SeasonsOverlay {
     /** A theme's card, light or dark, from what its ha-card is filled with */
     private ground(): 'light' | 'dark' {
         const card = this.host.element.querySelector('ha-card') ?? this.host.element;
-        const rgb = getComputedStyle(card).backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [];
-        const light = (c: number[]) => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255 > 0.55;
-        if (rgb.length >= 3 && rgb[3] !== 0) return light(rgb) ? 'light' : 'dark';
-        // A see-through card: its text says what it stands on
-        const ink = getComputedStyle(this.card() ?? card).color.match(/[\d.]+/g)?.map(Number) ?? [];
-        return ink.length >= 3 && light(ink) ? 'dark' : 'light';
+        return groundOf(card, this.card() ?? card);
     }
 
     /** The card's own stars step out of the lights' row, and away from Christmas Eve's star */
@@ -2306,4 +2301,65 @@ export function snowDrift(width: number): string {
 
 export function attachSeasons(host: SeasonsHost): SeasonsOverlay {
     return new Overlay(host);
+}
+
+/** A card filled by its theme, light or dark: from its fill, or where it's see-through, from the text that stands on it */
+function groundOf(card: Element, words: Element): 'light' | 'dark' {
+    const rgb = getComputedStyle(card).backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [];
+    const light = (c: number[]) => (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255 > 0.55;
+    if (rgb.length >= 3 && rgb[3] !== 0) return light(rgb) ? 'light' : 'dark';
+    const ink = getComputedStyle(words).color.match(/[\d.]+/g)?.map(Number) ?? [];
+    return ink.length >= 3 && light(ink) ? 'dark' : 'light';
+}
+
+/**
+ * The string of lights alone, for a card with no sky layers of its own: the sun tracker. The same wire and bulbs as
+ * the weather card's, as wide as the frame, in still air (the tracker has no wind). The lights' CSS reads the sky's
+ * phase and the palette from an `.animated-weather-card` above them, so the frame stands in for one.
+ */
+export function attachLights(host: LightsHost): LightsOverlay {
+    const frame = host.frame;
+    let season: Season | null = null;
+    let strung = '';
+    let observer: ResizeObserver | undefined;
+    const draw = (): void => {
+        if (!season) {
+            if (frame.firstChild) frame.textContent = '';
+            frame.classList.remove('animated-weather-card', 'theme-colors');
+            strung = '';
+            return;
+        }
+        if (!frame.firstChild) {
+            frame.innerHTML = '<style></style><div class="awc-seasons awc-seasons-front" aria-hidden="true"><div class="awc-season-lights" data-calm></div></div>';
+            frame.querySelector('style')!.textContent = CSS;
+            strung = '';
+        }
+        const root = frame.querySelector('.awc-seasons') as HTMLElement;
+        const lights = frame.querySelector('.awc-season-lights') as HTMLElement;
+        const theme = host.theme();
+        frame.classList.add('animated-weather-card');
+        frame.classList.toggle('theme-colors', theme);
+        frame.dataset.phase = host.phase();
+        root.toggleAttribute('data-still', host.still());
+        if (theme) root.setAttribute('data-ground', groundOf(host.card, frame));
+        else root.removeAttribute('data-ground');
+        const width = Math.round(frame.clientWidth);
+        lights.style.setProperty('--awc-sway', '0deg');
+        lights.style.setProperty('--awc-k', lightsScale(width).toFixed(2));
+        const christmas = season === 'christmas';
+        const multi = host.multi();
+        const palette = christmas ? (multi ? LIGHT_COLORS : undefined) : multi ? LANTERN_COLORS : LANTERN;
+        const made = `${width}|${season}|${multi}`;
+        if (made === strung) return;
+        strung = made;
+        lights.innerHTML = width ? stringLights(width, palette, !christmas) : '';
+    };
+    if (typeof ResizeObserver !== 'undefined') {
+        observer = new ResizeObserver(draw);
+        observer.observe(frame);
+    }
+    return {
+        update(next) { season = next; draw(); },
+        destroy() { observer?.disconnect(); season = null; draw(); },
+    };
 }

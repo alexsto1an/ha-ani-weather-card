@@ -222,8 +222,23 @@ describe('the seasons bundle', () => {
         expect(overlay.destroyed).toBe(true);
     });
 
-    it('has no seasons on the forecast card', async () => {
+    it('strings the season\'s lights on the forecast card, and nothing else of the season', async () => {
         await mount({ seasonal: 'christmas' }, { element: 'animated-forecast-card' });
+        expect(FakeOverlay.made).toHaveLength(1);
+        expect(FakeOverlay.made[0].updates.at(-1)).toEqual(['christmas']);
+        // No snow along its foot, nothing in its sky: the lights are left as the card has them
+        expect(FakeOverlay.made[0].host.config()).toMatchObject({ seasonal_snow: false, seasonal_flyovers: false, seasonal_sky: false });
+        expect(FakeOverlay.made[0].host.config()?.seasonal_lights).toBeUndefined();
+        card.remove();
+        // A season with no lights is none there: the new year, by name and on its night
+        await mount({ seasonal: 'new_year' }, { element: 'animated-forecast-card' });
+        expect(FakeOverlay.made).toHaveLength(0);
+        card.remove();
+        await mount({ seasonal: 'auto' }, { element: 'animated-forecast-card', now: '2026-12-31T23:30:00Z' });
+        expect(FakeOverlay.made[0].updates.at(-1)).toEqual(['christmas']);
+        card.remove();
+        // Off unless asked
+        await mount({}, { element: 'animated-forecast-card' });
         expect(FakeOverlay.made).toHaveLength(0);
     });
 });

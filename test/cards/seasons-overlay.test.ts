@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { attachSeasons, AURORA_MAX, LANTERN, LANTERN_COLORS, LIGHT_COLORS, lightsScale, snowDrift, stringLights, DRIFT_PX, LIGHTS_REACH_PX, LIGHT_COLOR, MAX_SHELLS, SWAG_MAX_PX, SWAG_MIN_PX } from '../../src/seasons-overlay';
-import type { SeasonEffect, SeasonsHost, SeasonsOverlay } from '../../src/seasons';
+import { attachLights, attachSeasons, AURORA_MAX, LANTERN, LANTERN_COLORS, LIGHT_COLORS, lightsScale, snowDrift, stringLights, DRIFT_PX, LIGHTS_REACH_PX, LIGHT_COLOR, MAX_SHELLS, SWAG_MAX_PX, SWAG_MIN_PX } from '../../src/seasons-overlay';
+import type { LightsHost, SeasonEffect, SeasonsHost, SeasonsOverlay } from '../../src/seasons';
 
 let paused = false;
 /** The test host's clock, which a test can move, and how long its sun has been down */
@@ -712,5 +712,73 @@ describe('the seasons\' drawings', () => {
         overlay!.update(['christmas']);
         vi.advanceTimersByTime(2_500);
         expect(element.querySelector('.awc-sleigh')).not.toBeNull();
+    });
+});
+
+describe('the lights alone, for a card with no sky layers', () => {
+    let frame: HTMLElement;
+    const state = { multi: false, phase: 'night', theme: false, still: false };
+    const start = () => {
+        Object.assign(state, { multi: false, phase: 'night', theme: false, still: false });
+        const card = document.createElement('div');
+        card.style.backgroundColor = 'rgb(255, 255, 255)';
+        frame = document.createElement('div');
+        frame.className = 'st-lights';
+        Object.defineProperty(frame, 'clientWidth', { value: 353 });
+        card.appendChild(frame);
+        document.body.appendChild(card);
+        const host: LightsHost = { frame, card, multi: () => state.multi, phase: () => state.phase, theme: () => state.theme, still: () => state.still };
+        return attachLights(host);
+    };
+    afterEach(() => frame?.parentElement?.remove());
+    /** Markup as the page hands it back once it's in an element */
+    const asDrawn = (html: string) => { const el = document.createElement('div'); el.innerHTML = html; return el.innerHTML; };
+
+    it('strings the weather card\'s own lights in the frame, with their CSS, and nothing of the sky', () => {
+        const lights = start();
+        expect(frame.childElementCount).toBe(0);
+        lights.update('christmas');
+        expect(frame.querySelector('.awc-season-lights')!.innerHTML).toBe(asDrawn(stringLights(353)));
+        expect(frame.querySelector('style')!.textContent).toContain('.awc-bulb');
+        expect(frame.querySelector('.awc-season-sky, .awc-snow')).toBeNull();
+        expect(frame.querySelector('.awc-seasons')!.getAttribute('aria-hidden')).toBe('true');
+        // The lights' CSS reads the sky's phase and the palette from a card above them: the frame stands in
+        expect(frame.classList.contains('animated-weather-card')).toBe(true);
+        expect(frame.classList.contains('st-lights')).toBe(true);
+        expect(frame.dataset.phase).toBe('night');
+        // Still air: the tracker has no wind
+        expect(frame.querySelector('.awc-season-lights')!.hasAttribute('data-calm')).toBe(true);
+        lights.destroy();
+    });
+
+    it('follows the season, the colours, the phase, the palette and a still card', () => {
+        const lights = start();
+        lights.update('halloween');
+        expect(frame.querySelector('.awc-season-lights')!.innerHTML).toBe(asDrawn(stringLights(353, LANTERN, true)));
+        state.multi = true;
+        lights.update('halloween');
+        expect(frame.querySelector('.awc-season-lights')!.innerHTML).toBe(asDrawn(stringLights(353, LANTERN_COLORS, true)));
+        lights.update('christmas');
+        expect(frame.querySelector('.awc-season-lights')!.innerHTML).toBe(asDrawn(stringLights(353, LIGHT_COLORS)));
+        Object.assign(state, { phase: 'day', theme: true, still: true });
+        lights.update('christmas');
+        expect(frame.dataset.phase).toBe('day');
+        expect(frame.classList.contains('theme-colors')).toBe(true);
+        const root = frame.querySelector('.awc-seasons')!;
+        expect(root.hasAttribute('data-still')).toBe(true);
+        expect(root.getAttribute('data-ground')).toBe('light');
+        lights.destroy();
+    });
+
+    it('takes them down, and leaves the frame as it found it', () => {
+        const lights = start();
+        lights.update('christmas');
+        lights.update(null);
+        expect(frame.childElementCount).toBe(0);
+        expect(frame.className).toBe('st-lights');
+        lights.update('christmas');
+        expect(frame.querySelectorAll('.awc-bulb').length).toBeGreaterThan(8);
+        lights.destroy();
+        expect(frame.childElementCount).toBe(0);
     });
 });

@@ -446,6 +446,16 @@ Set `seasonal` to `christmas`, `new_year`, `halloween`, `meteors`, `national_day
 
 The sleigh, the witch, the fireworks and the lanterns need a night sky that could show them (the bats and the fireflies a dusk or a night one), so there are none by day, in fog, in a storm or in heavy rain, and the star needs a clear one. The shooting stars need a clear or partly cloudy night. On the theme palette there are no fireworks, no shooting stars, no lanterns, no fireflies and no star, the compact strip has only the sleigh, where its text leaves it room, and a nightstand shows nothing at night. With `animate: false` or reduced motion the lights are lit and still, snow that's falling is settled at once, and nothing crosses the sky. The forecast card and the sun tracker have no seasons.
 
+#### Lights on the forecast card and the sun tracker
+
+The forecast card and the sun tracker take `seasonal` too, for the string of lights alone, so cards that sit together are dressed alike: fairy lights at Christmas, lanterns at Halloween, in warm white and orange or with `seasonal_lights_style: multi`. Each card has its own option, off unless you set it. Nothing else of a season shows on them, and the forecast strip and the compact tracker have no lights.
+
+```yaml
+type: custom:animated-sun-tracker-card
+sun_entity: sun.sun
+seasonal: auto
+```
+
 #### The season's leaves
 
 The wind's leaves follow the year on every card, with nothing to turn on: amber and rust from September to November, and in spring, from March to May, pink blossom that falls slower than a leaf and flutters as it goes. South of the equator it's the other way round. In summer and winter they're the mixed leaves they always were.
@@ -636,6 +646,8 @@ cards:
 | `show_summary` | `true` | The line at the top on what turns ("Rain from 17:00 to 19:00"). `false` leaves it out, and the Now control with it: while you drag, the capsule on the row names the hour, and the card comes back when you drag it back, or after half a minute. A narrow card keeps the line's room as sky: any higher, the hours would sit in the corner's light |
 | `show_hours` | `true` | Show the hourly row and its chips |
 | `weather_effects` | `false` | The weather behind the forecast: rain, snow, fog, wind and lightning, as on the weather card, going to the hour you drag to. Without it, the sky alone |
+| `seasonal` | `off` | The season's string of lights along the card's top edge, as on the weather card: `auto` follows the calendar (Christmas from 1 December to 6 January, Halloween from 25 October), `christmas` or `halloween` shows that string whatever the date. The lights are all the forecast card shows of a season, and the strip has none |
+| `seasonal_lights_style` | `warm` | `multi` makes each bulb its own colour, in place of warm white at Christmas and orange at Halloween |
 | `forecast_metric` | `temp` | What the row shows first: `temp`, `feels`, `chance`, `amount`, `uv`, `wind`, `gust`, `humidity`, `dew`, `cloud` or `pressure`. One your integration doesn't report starts on the temperature |
 | `show_chips` | `true` | The chips under the hours, which change what the hours and the days show. `false` leaves them out, so the card stays on `forecast_metric`; the view on tap keeps them |
 | `forecast_graph` | `line` | The hours' graph, the same for every metric: `line`, `area` (the line over a soft fill), `bars`, or `none` (the values alone) |
@@ -706,6 +718,7 @@ The card can also show a sentence from any entity whose state is text: a text he
 
 - **The state is the one-line version.** Keep it to about 40 characters, so it fits a phone.
 - **A `note` attribute, if there is one, is the longer version.** The card shows it where there's room for two lines. Keep it to about 90 characters.
+- **A longer text is cut short.** A summary sensor's state can run to 250 characters. Where it's too long to show whole, the card shows as much as there's room for, up to four lines, and ends it with an ellipsis. The AI's notes are written to fit, so they're never cut.
 - **A `generated_at` attribute marks when it was written.** The card hides the note 3 hours later (`note_max_age`), so a note about this afternoon's rain isn't still up tonight. The AI's own notes do the same.
 
 With a note, from either source, the card asks the sections view for five rows. On a phone, that's room for the one-line version. With four, the note gives way.
@@ -868,6 +881,7 @@ sunset_hour: 19
 | Option | Default | Description |
 | --- | --- | --- |
 | `compact` | `false` | One line about 88 px tall: the temperature and condition, with the location and "feels like" beside them. Two rows in the sections view |
+| `background_only` | `false` | The sky and its weather alone, as a background: no text, readings, forecast or note, and no tap action, since there's nothing to tap. It draws no text with `compact` or `layout: nightstand` either, and the card keeps the size those ask for. Ignored on the forecast card |
 | `temperature_decimals` | `0` | `1` shows the temperature, "feels like" and the indoor temperature to one decimal, `21.5°`, in your language's format, the big temperature's decimals at 70% of its size. `0` rounds them to whole degrees |
 | `temperature_unit` | your Home Assistant's | The card's temperatures: `C` or `F`, whatever Home Assistant gives them in, or `both` for Home Assistant's own with the other unit's temperature before the condition. With it set, the big temperature says its unit, `21°C`. See [Another unit](#another-unit) |
 | `wind_speed_unit` | your Home Assistant's | The card's wind speeds and gusts: `km/h`, `mph`, `m/s`, `kn` or `ft/s` |
@@ -884,6 +898,7 @@ sunset_hour: 19
 | `show_flight_labels` | `true` | Show a tag beside each plane. Tags only appear in open sky, never over the temperature |
 | `plane_speed` | `1` | How fast planes cross, from `0.25` (a quarter of their usual pace) to `2`. The editor offers the usual pace, half and a quarter; faster is set in YAML |
 | `planes_on_load` | `false` | Also fly the planes already overhead when the dashboard opens, not only those that arrive |
+| `planes_under_words` | `false` | Planes fly the whole card's height, low traffic lower down it, and one the card's text would mostly hide (low traffic on a tall card with a note) flies the open sky under the text, between the note and the readings, at full strength with its tag, where the card has that room. Off, every plane keeps to the sky at the card's top, beside the temperature |
 | `flight_label` | `flight` | What a plane's tag says: `flight` (the flight number and aircraft type), `route` ("Lisbon → Paris", or the airport codes on a narrow card) or `both` (the route, with the flight under it). A flight with no route keeps its number |
 | `seasonal` | `off` | Seasonal effects: `auto` follows the calendar where the card is (Christmas, Halloween, the new year, the meteor showers, your country's day, Lunar New Year and Diwali, and midsummer's fireflies, each on its own days), and `christmas`, `new_year`, `halloween`, `meteors`, `national_day`, `lanterns` or `fireflies` shows that season whatever the date |
 | `seasonal_lights` | `true` | With `seasonal`: the fairy lights along the card's top edge at Christmas and Halloween |
@@ -933,7 +948,7 @@ sunset_hour: 19
 | `note_tone` | `snarky` | The note's voice: `snarky`, `calm`, `friendly` or `dry`. Serious weather always gets plain advice |
 | `note_ai_task_entity` | the default | The AI Task entity that writes it. Without it, the default from Settings → System → AI |
 | `note_calendar` | — | The calendar your hours out come from, or a list of them, for what to wear. The editor sets one; a list is set in YAML. Timed events count; all-day, cancelled and online ones don't. Only the times reach the AI |
-| `note_entity` | — | Show a note from an entity instead of the AI: a text helper, a template sensor or a summary sensor. Its state is the one-line version |
+| `note_entity` | — | Show a note from an entity instead of the AI: a text helper, a template sensor or a summary sensor. Its state is the one-line version; a text too long for the card is cut short with an ellipsis |
 | `note_attribute` | `note` | The entity's attribute with a longer version, shown where there's room for two lines |
 | `note_max_age` | `180` | Minutes after a note was written (an entity's `generated_at` attribute) that it's hidden. `0` keeps it up. An entity note without `generated_at` stays until the entity changes it |
 
@@ -946,7 +961,9 @@ sunset_hour: 19
 | `use_webgl` | `false` | Try experimental hardware WebGL 2 for rain (including splashes), snow, sleet and hail. These effects share one canvas per card and use standard rendering while the WebGL bundle loads, if it can't load, or if WebGL is unavailable or lost. In the editor: **Show all settings → Sky and motion → WebGL (experimental)** |
 | `engine_mode` | `auto` | `auto` lets the weather set how much of it there is: rain and snow from your rain rate sensor or the forecast's hour under way, clouds from cloud cover, fog from visibility, leaves and swooshes from the wind and its gusts, and a clear night's stars thin under cloud. Each value comes from a reading's own sensor first, then the weather entity, then the forecast, and the condition sets the least: pouring always pours, and a cloudy sky keeps its clouds. Dragged through the hours, each hour shows its own. `manual` uses the [weather engine](#weather-engine) settings below instead. A card that already sets `engine_settings` stays manual unless it says `auto` |
 | `disable_lightning_shake` | `false` | Turn off the card's small jolt on lightning strikes |
+| `cloud_shapes` | `varied` | The clouds' outlines. `varied` gives a sky several kinds of cloud; `original` makes every cloud the one shape the card had at first |
 | `auto_pause` | `false` | Also pause while the browser window is in the background. Cards always pause while the tab is hidden or the card is off-screen |
+| `max_fps` | — | A cap on the weather's frame rate, `10` to `60`, for wall panels and kiosks that run hot at the display's full rate: rain, snow, clouds, wind and planes are redrawn that often at most, WebGL precipitation included. Any other value leaves it uncapped. The lowest `max_fps` on a dashboard applies to every card on it. The sun's light, the stars' twinkle and the seasons' lights aren't capped |
 | `dev_mode` | `false` | The card always runs on the [dev card](#the-dev-card)'s simulated weather, and needs no `entity`. It says **Simulated** in its corner. Without a dev card on the dashboard, it shows the weather the dev card was last set to in this browser (partly cloudy until then) at the real time; set to Live, a card with an `entity` of its own shows it. Needs `animated-weather-card-dev.js` |
 
 **Day and night**
@@ -1031,6 +1048,8 @@ Its options, with examples, are under [The forecast card](#the-forecast-card).
 | `daylight_delta` | `day` | What the tracker compares today with: `day` yesterday, `week` the same day last week, `month` the same date last month (the last day of a shorter month standing in), or `none`. After the countdown it says how much earlier or later the next sunrise or sunset is ("in 3h · 1m 6s earlier"), on the clock, so a week across a clock change says about an hour; after the daylight, how much longer or shorter the day is ("+2m 14s since yesterday"). Where a line is narrow, as on a phone, the figure stands alone ("−1m 6s"); hover it for what it's compared with. Worked out from the sun at your Home Assistant location, or another place's coordinates; nothing through a polar day or night |
 | `color_palette` | `default` | `default` for the sky, or `theme` for your dashboard's colours |
 | `animate` | `true` | `false` and nothing moves: the sun's light rests and the path isn't drawn in when the tracker first shows. Your device's reduced-motion setting does the same |
+| `seasonal` | `off` | The season's string of lights along the tracker's top edge, as on the weather card: `auto` follows the calendar (Christmas from 1 December to 6 January, Halloween from 25 October), `christmas` or `halloween` shows that string whatever the date. Unlit by day, lit from dusk to dawn. The compact tracker has none |
+| `seasonal_lights_style` | `warm` | `multi` makes each bulb its own colour, in place of warm white at Christmas and orange at Halloween |
 | `direction` | `auto` | Which way the sun crosses the path. `auto` runs it right to left south of the equator, from your Home Assistant location, and left to right north of it. `left_to_right` or `right_to_left` sets it |
 | `dev_mode` | `false` | The tracker always runs on the [dev card](#the-dev-card)'s simulated sun and sky, and needs no `sun_entity` |
 | `tap_action` | `more-info` | What a tap does. By default it opens the sun entity's details. Takes the same actions as the weather card, except `forecast` |
@@ -1111,7 +1130,8 @@ The card is loaded twice, usually once from the Marketplace (`/local/community/`
 Check these, in order:
 
 1. Reduced motion is on in your system settings.
-2. `animate` is `false`.
+2. On Android, animations are turned off for developers: Settings → System → Developer options → **Animator duration scale** set to **Animation off**. The Companion app and Chrome read that as reduced motion, though the accessibility switch says otherwise. Set it to **1x**, then close the app and open it again.
+3. `animate` is `false`.
 
 **The settings panel stays empty**
 `animated-weather-card-editor.js` must be in the same folder as `animated-weather-card.js`.
@@ -1135,6 +1155,8 @@ Planes only fly in a few cases:
 - Planes on the ground wait until they take off.
 - Flights that arrive while the card is paused are skipped.
 - At most three planes cross at once.
+- On a tall card, planes fly the sky at its top, as on a five-row card: cruising traffic by the top edge, low traffic beside the temperature. They pass behind the text there, dimmed, and show with their tag once past it.
+- Planes at the same height keep clear of each other, tags included: the later one flies just above or below, in the nearest free lane. On a card too low for a second lane it waits at the card's edge until it can cross behind the one ahead, and isn't flown if that takes more than half a minute, or longer at a slower `plane_speed`.
 - Flightradar24 limits how often the integration can ask it. When it does, the integration pauses for up to 15 minutes and Home Assistant's log says `rate limited (HTTP 429)`, so no new flights arrive. Set the integration's scan interval to 20–60 seconds, as [its own README](https://github.com/AlexandrErohin/home-assistant-flightradar24#notes) advises. A shorter interval, a bigger radius, or several Flightradar24 entries on one internet connection make it happen more often.
 - On a manual install, `animated-weather-card-planes.js` has to sit next to `animated-weather-card.js`. The browser console says so if it can't load.
 

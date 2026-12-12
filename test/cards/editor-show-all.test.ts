@@ -56,7 +56,7 @@ describe('the forecast card\'s editor', () => {
         expect($('#weather-picker')).toBe(picker);
         expect(openSections()).toEqual(['forecast', 'shows', 'units', 'sky', 'interactions', 'dev']);
         expect(openRows()).toEqual(['entity', 'layout', 'color_palette', 'forecast_metric', 'show_summary', 'show_hours', 'forecast_days', 'show_chips', 'forecast_graph',
-            'forecast_size', 'weather_effects', 'temperature_unit', 'wind_speed_unit', 'sun_entity', 'another_place', 'actions', 'dev_mode']);
+            'forecast_size', 'weather_effects', 'seasonal', 'temperature_unit', 'wind_speed_unit', 'sun_entity', 'another_place', 'actions', 'dev_mode']);
         radio('layout', 'strip');
         expect(sent.at(-1)).toMatchObject({ compact: true });
         expect(openRows()).not.toContain('forecast_days');
@@ -110,7 +110,7 @@ describe('the sun tracker\'s editor', () => {
     it('shares the switch with the other editors, and writes only what differs from the default', async () => {
         localStorage.setItem(STORE, '1');
         await open('animated-sun-tracker-editor', TRACKER);
-        expect(openRows()).toEqual(['sun_entity', 'layout', 'color_palette', 'title', 'show_header', 'show_details', 'daylight_delta', 'moon_entity', 'direction', 'animate',
+        expect(openRows()).toEqual(['sun_entity', 'layout', 'color_palette', 'title', 'show_header', 'show_details', 'daylight_delta', 'moon_entity', 'direction', 'animate', 'seasonal',
             'weather_entity', 'another_place', 'actions', 'dev_mode']);
         flip('#animate', false);
         expect(sent.at(-1)).toMatchObject({ animate: false });

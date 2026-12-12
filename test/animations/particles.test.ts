@@ -3,7 +3,7 @@ import { ParticlePool, prewarm } from '../../src/particle-pool';
 import { RainAnimation, RAIN_SPEED, RAIN_POOL_SIZE, RAIN_REBOUND_RISE, rainPoolSize, quadraticLength } from '../../src/rain-animation';
 import { SnowAnimation, SNOW_SPEED, snowPoolSize } from '../../src/snow-animation';
 import { SleetAnimation } from '../../src/sleet-animation';
-import { createGSAPCloud, createGSAPSwoosh, CLOUD_LAYERS, driftWindFactor, removeClouds, cloudShape, cloudPartMask } from '../../src/gsap-effects';
+import { createGSAPCloud, createGSAPSwoosh, CLOUD_LAYERS, CLOUD_SHAPES, cloudKind, cloudLayerCounts, driftWindFactor, removeClouds, cloudShape, cloudPartMask } from '../../src/gsap-effects';
 import { WindAnimation, MAX_LEAVES, MAX_SWOOSHES, LEAF_GAP_MS } from '../../src/wind-animation';
 import { LightningAnimation, LIGHTNING_FIRST_FLASH_MS, LIGHTNING_INTERVAL_MS, LIGHTNING_JOLT_DELAY_SEC } from '../../src/lightning-animation';
 import { pauseCardGSAPAnimations, resumeCardGSAPAnimations } from '../../src/utils';
@@ -626,6 +626,72 @@ describe('clouds', () => {
         expect(big.puffs[1].x + big.puffs[1].size + Math.round(9 * 1.38)).toBe(big.width);
     });
 
+    it('has more outlines than one, each a body with its puffs sitting on it, no taller or wider than the sky allows for', () => {
+        expect(CLOUD_SHAPES.length).toBeGreaterThanOrEqual(5);
+        const own = cloudShape(1);
+        const top = (shape: ReturnType<typeof cloudShape>) => Math.min(...shape.puffs.map(p => p.y));
+        CLOUD_SHAPES.forEach((_, kind) => {
+            for (const size of [0.5, 1, 1.38, 2.5]) {
+                const shape = cloudShape(size, kind);
+                expect(shape.puffs.length, `shape ${kind}`).toBeGreaterThanOrEqual(2);
+                for (const puff of shape.puffs) {
+                    // Whole pixels, and each puff reaches down into the body and starts above it
+                    expect([puff.x, puff.y, puff.size].every(Number.isInteger)).toBe(true);
+                    expect(puff.y).toBeLessThan(0);
+                    expect(puff.y + puff.size, `shape ${kind} at ${size}`).toBeGreaterThan(0);
+                    // No further past the body's ends than its blur's room allows for
+                    expect(puff.x).toBeGreaterThanOrEqual(-Math.ceil(6 * size));
+                    expect(puff.x + puff.size).toBeLessThanOrEqual(shape.width + Math.ceil(6 * size));
+                }
+            }
+            // No taller than the card's own cloud, which the sky's room above the card is sized for, nor much wider
+            const shape = cloudShape(1, kind);
+            expect(top(shape), `shape ${kind}`).toBeGreaterThanOrEqual(top(own) - 2);
+            expect(shape.height).toBeLessThanOrEqual(own.height);
+            expect(shape.width).toBeLessThanOrEqual(own.width * 1.15);
+        });
+        // An outline that isn't there is the card's own
+        expect(cloudShape(1, 99)).toEqual(own);
+    });
+
+    it('gives each cloud an outline by its depth and place, so neighbours differ and a sky has several', () => {
+        for (let layer = 0; layer < 3; layer++) {
+            for (let i = 1; i <= 5; i++) {
+                expect(cloudKind(layer, i)).toBeLessThan(CLOUD_SHAPES.length);
+                expect(cloudKind(layer, i)).not.toBe(cloudKind(layer, i + 1));
+                // The same cloud, the same shape, whenever it's made again
+                expect(cloudKind(layer, i)).toBe(cloudKind(layer, i));
+            }
+        }
+        // Partly cloudy's fewest (3) and cloudy's most (8): at least three outlines in the sky, the card's own among them
+        for (const count of [3, 8]) {
+            const kinds = cloudLayerCounts(count).flatMap((n, layer) => Array.from({ length: n }, (_, i) => cloudKind(layer, i + 1)));
+            expect(new Set(kinds).size, `${count} clouds`).toBeGreaterThanOrEqual(3);
+            expect(kinds).toContain(0);
+        }
+        const host = makeCard();
+        const card = host.querySelector('.animated-weather-card') as HTMLElement;
+        createGSAPCloud(card, { windSpeed: 2, cloudBaseSize: 1, cloudCount: 3 }, 3, card, {});
+        const puffs = Array.from(card.querySelectorAll('.cloud-gsap')).map(cloud => cloud.children.length - 1);
+        // Two puffs on most, three on some
+        expect(new Set(puffs)).toEqual(new Set([2, 3]));
+        host.remove();
+    });
+
+    it('keeps every cloud the card\'s first outline with cloud_shapes: original', () => {
+        const host = makeCard();
+        const card = host.querySelector('.animated-weather-card') as HTMLElement;
+        createGSAPCloud(card, { windSpeed: 2, cloudBaseSize: 1, cloudCount: 3 }, 3, card, { cloud_shapes: 'original' });
+        const clouds = Array.from(card.querySelectorAll<HTMLElement>('.cloud-gsap'));
+        expect(clouds.length).toBeGreaterThan(3);
+        for (const cloud of clouds) {
+            // The body and two puffs, in the first outline's proportions: 70 wide to 26 tall
+            expect(cloud.children.length).toBe(3);
+            expect(parseFloat(cloud.style.width) / parseFloat(cloud.style.height)).toBeCloseTo(70 / 26, 0);
+        }
+        host.remove();
+    });
+
     /** The body and the two puffs of each cloud, with what draws them */
     const cloudParts = (card: HTMLElement) => Array.from(card.querySelectorAll('.cloud-gsap')).map(cloud => ({
         cloud: cloud as HTMLElement,
@@ -644,7 +710,8 @@ describe('clouds', () => {
             expect(cloud.classList.contains('cloud-masked')).toBe(true);
             expect(cloud.style.filter).toBe('');
             expect(cloud.style.background).toBe('');
-            expect(parts).toHaveLength(3);
+            // The body and its two or three puffs
+            expect([3, 4]).toContain(parts.length);
             // The body first, its blur reaching past it on every side
             expect(parts[0].style.left).toBe(`${-reach}px`);
             expect(parseFloat(parts[0].style.width)).toBe(parseFloat(cloud.style.width) + 2 * reach);
@@ -678,7 +745,8 @@ describe('clouds', () => {
             expect(cloud.classList.contains('cloud-masked')).toBe(false);
             expect(cloud.style.filter).toMatch(/^blur\(/);
             expect(cloud.style.background).toMatch(/^var\(--awc-cloud-/);
-            expect(parts).toHaveLength(2);
+            // Its puffs: the body is the cloud itself
+            expect([2, 3]).toContain(parts.length);
         }
         getContext.mockRestore();
         host.remove();
@@ -686,10 +754,11 @@ describe('clouds', () => {
 
     it('draws each mask once, at the screen\'s resolution', () => {
         const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext');
-        const first = cloudPartMask(51, 19, 1.5, 2);
+        // A size no cloud is, so no other test has drawn it
+        const first = cloudPartMask(151, 19, 1.5, 2);
         const drawn = getContext.mock.calls.length;
-        expect(first).toBe(`data:image/png;base64,${(51 + 2 * 6) * 2}x${(19 + 2 * 6) * 2}`);
-        expect(cloudPartMask(51, 19, 1.5, 2)).toBe(first);
+        expect(first).toBe(`data:image/png;base64,${(151 + 2 * 6) * 2}x${(19 + 2 * 6) * 2}`);
+        expect(cloudPartMask(151, 19, 1.5, 2)).toBe(first);
         expect(getContext.mock.calls.length).toBe(drawn);
         getContext.mockRestore();
     });

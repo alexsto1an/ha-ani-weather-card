@@ -10,6 +10,7 @@ import { readActions } from './actions';
 import { mountActionsEditor, updateActionsEditor } from './action-editor';
 import type { SunTrackerConfig } from './sun-tracker-card';
 import { getConfigEditorStyles } from './styles/editor';
+import { LIGHT_SEASONS, seasonalOf, type Season } from './seasons';
 import { TRACKER_TABLE, type RowContext } from './editor-rows';
 import { allSaid, allSwitch, bindSeg, bindSelect, picker, raf, row, section, select, seg, storeAll, storedAll, sw, syncRows } from './editor-kit';
 
@@ -96,6 +97,8 @@ export class AnimatedSunTrackerEditor extends HTMLElement {
                   row('moon_entity', picker('moon-picker', 'Moon phase', c.moon_entity, 'The Moon integration\'s sensor')),
                   row('direction', select('direction', 'Direction', 'From your location, the sun runs right to left south of the equator')),
                   row('animate', sw('animate', 'Animate the sun', c.animate !== false, 'Off, the sun\'s light rests and the path isn\'t drawn in')),
+                  row('seasonal', select('seasonal', 'Seasonal lights', 'A string of lights along the card\'s top edge, lit from dusk to dawn: at Christmas (1 December to 6 January) and round Halloween, or always')),
+                  row('seasonal_lights_style', select('seasonal_lights_style', 'Their colors', 'Warm white at Christmas and orange at Halloween, or each bulb its own')),
               ].join(''))}
               ${section('sky', ['place', 'Sky and place'], [
                   row('weather_entity', picker('weather-picker', 'Share the sky of', c.weather_entity, 'Without one, the sky of the weather card on the same sun')),
@@ -173,6 +176,18 @@ export class AnimatedSunTrackerEditor extends HTMLElement {
             { value: 'left_to_right', label: 'Left to right' },
             { value: 'right_to_left', label: 'Right to left' },
         ], this._config.direction ?? 'auto', v => this._update({ direction: v === 'auto' ? undefined : v as SunTrackerConfig['direction'] }));
+        // The season's lights along the top edge: off unless set, and the two seasons that string them
+        const lit = seasonalOf(this._config.seasonal);
+        bindSelect(this, 'seasonal', [
+            { value: 'off', label: 'Off' },
+            { value: 'auto', label: 'Follow the calendar' },
+            { value: 'christmas', label: 'Christmas, always' },
+            { value: 'halloween', label: 'Halloween, always' },
+        ], lit === 'auto' || LIGHT_SEASONS.includes(lit as Season) ? lit : 'off', v => this._update({ seasonal: v === 'off' ? undefined : v as SunTrackerConfig['seasonal'] }));
+        bindSelect(this, 'seasonal_lights_style', [
+            { value: 'warm', label: 'Warm white' },
+            { value: 'multi', label: 'Colors' },
+        ], this._config.seasonal_lights_style === 'multi' ? 'multi' : 'warm', v => this._update({ seasonal_lights_style: v === 'multi' ? 'multi' : undefined }));
         this.querySelector('#another_place')?.addEventListener('change', (e: Event) => {
             this.placeOn = !!(e.target as HTMLInputElement).checked;
             if (this.placeOn) {

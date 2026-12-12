@@ -264,6 +264,25 @@ describe('the forecast on the weather card', () => {
         expect(root.style.getPropertyValue('--fc-floor-c')).toBe('');
     });
 
+    it('keeps the forecast when a note can\'t be shown whole: the note alone gives way', async () => {
+        const card = mount({ show_forecast: true, show_note: true });
+        await settle();
+        (card as unknown as { showNote(note: object): void }).showNote({ line: 'A line too long for its two lines.', note: 'A note too long for its four lines.', writtenAt: Date.now() });
+        const root = card.querySelector('.animated-weather-card') as HTMLElement;
+        const note = root.querySelector('.weather-note') as HTMLElement;
+        expect(note.hidden).toBe(false);
+        // jsdom lays nothing out: the card has all the room it wants, and the note's clamp cuts both its lengths short
+        Object.defineProperty(note, 'clientHeight', { configurable: true, get: () => root.dataset.note === 'none' ? 0 : 40 });
+        Object.defineProperty(note, 'scrollHeight', { configurable: true, get: () => root.dataset.note === 'none' ? 0 : 120 });
+        (card as unknown as { applySizeState(): void }).applySizeState();
+        expect(root.dataset.note).toBe('none');
+        // It was the turning line alone, the hourly row gone with the note
+        expect(root.dataset.fc).toBe('full');
+        expect(root.dataset.height).toBe('regular');
+        // The card asked for the note writer: leave none of it for the tests after
+        document.querySelectorAll('script[src*="animated-weather-card-note"]').forEach(script => script.remove());
+    });
+
     it('starts the row on forecast_metric', async () => {
         const card = mount({ show_forecast: true, forecast_metric: 'chance' });
         await settle();

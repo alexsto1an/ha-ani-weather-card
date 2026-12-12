@@ -89,7 +89,12 @@ describe('the planes bundle', () => {
         await mount({});
         const [planes] = FakePlanes.made;
         expect(planes.host).toBe(card);
-        expect(planes.flights).toEqual([{ ids: ['new'], options: { night: true, showLabels: true } }]);
+        expect(planes.flights).toEqual([{ ids: ['new'], options: { night: true, showLabels: true, underWords: false } }]);
+    });
+
+    it('sends planes under the words only with planes_under_words', async () => {
+        await mount({ planes_under_words: true });
+        expect(FakePlanes.made[0].flights[0].options.underWords).toBe(true);
     });
 
     it('keeps a plane a silhouette on a theme\'s background, night or not', async () => {

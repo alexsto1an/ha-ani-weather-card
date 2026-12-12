@@ -230,6 +230,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
 
         ${section('look', ['look', 'Layout and colors'], [
             row('layout', seg('layout', 'Layout', [['default', 'Regular'], ['compact', 'Compact'], ['nightstand', 'Nightstand']], layout)),
+            row('background_only', sw('background_only', 'Background only', !!c.background_only, 'Sky and weather animations only, with no text, readings or tap action. Overrides Compact and Nightstand')),
             row('color_palette', seg('color_palette', 'Colors', [['default', 'Sky'], ['theme', 'Theme']], c.color_palette === 'theme' ? 'theme' : 'default')),
             row('temperature_decimals', sw('temperature_decimals', 'One decimal', Number(c.temperature_decimals) === 1, '21.5° rather than 22°')),
         ].join(''))}
@@ -293,8 +294,10 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             row('animate', sw('animate', 'Animate the weather', c.animate !== false, 'Off, a still sky in the weather\'s colors')),
             row('spill_particles', sw('spill_particles', 'Let weather spill out', c.spill_particles !== false, 'Rain, snow and leaves fall past the card\'s edges')),
             row('use_webgl', sw('use_webgl', 'WebGL (experimental)', c.use_webgl === true, 'Draw supported effects with WebGL when hardware acceleration is available')),
+            row('cloud_shapes', seg('cloud_shapes', 'Clouds', [['varied', 'Several shapes'], ['original', 'One shape']], c.cloud_shapes === 'original' ? 'original' : 'varied')),
             row('lightning', sw('lightning_shake', 'Shake on lightning', !c.disable_lightning_shake, 'A small jolt when lightning strikes')),
             row('auto_pause', sw('auto_pause', 'Pause in the background', !!c.auto_pause, 'Also while this window isn\'t in front. The card always pauses off screen')),
+            row('max_fps', textField({ id: 'max_fps', label: 'Frame rate cap (10–60 fps)', type: 'number', min: 10, max: 60, placeholder: 'Uncapped', value: c.max_fps !== undefined ? String(c.max_fps) : '', hint: 'For panels that run hot at the display\'s full rate: the weather is redrawn this often at most. The lowest cap on a dashboard applies to every card on it' })),
             row('sky_follows', seg('sky_follows', 'Sky follows', [['sun', 'The sun'], ['hours', 'Set hours']], c.enable_day_night_cycle ? 'hours' : 'sun')),
             row('day_hours', `<div class="pair">${textField({ id: 'sunrise_hour', label: 'Day begins at', type: 'number', min: 0, max: 23, placeholder: '6', value: c.sunrise_hour !== undefined ? String(c.sunrise_hour) : '' })}${textField({ id: 'sunset_hour', label: 'Night begins at', type: 'number', min: 0, max: 23, placeholder: '20', value: c.sunset_hour !== undefined ? String(c.sunset_hour) : '' })}</div>`),
             row('sun_entity', picker('sun_entity', 'Sun', c.sun_entity, 'Sets the sky\'s time of day and the sunset reading. Usually sun.sun')),
@@ -315,6 +318,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             row('plane_tags', select('plane_tags', 'Plane tags', 'Tags show only in open sky, never over the temperature')),
             row('plane_speed', select('plane_speed', 'Speed')),
             row('planes_on_load', sw('planes_on_load', 'Fly the planes already up', !!c.planes_on_load, 'When the dashboard opens, not only new arrivals')),
+            row('planes_under_words', sw('planes_under_words', 'Fly under the text', !!c.planes_under_words, 'Planes fly the whole card\'s height, and one the text would mostly hide flies the open sky under it, between the note and the readings, where there\'s room. Off, planes keep to the sky beside the temperature')),
           ].join(''), 3)}
           ${drawer('seasons', 'Seasons', [
             row('seasonal', select('seasonal', 'Seasonal effects', 'Off unless you turn them on. Follow the calendar shows each season on its own days, where the card is: Christmas, Halloween, the new year, the meteor showers, your country\'s day, Lunar New Year and Diwali, and midsummer\'s fireflies')),
@@ -396,6 +400,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             this._set(value === 'compact' ? { compact: true, layout: undefined } : value === 'nightstand' ? { layout: 'nightstand', compact: undefined } : { compact: undefined, layout: undefined });
             this.mountActions();
         });
+        on('#background_only', 'change', el => this._set({ background_only: el.checked || undefined }));
         radios('color_palette', value => {
             this._set({ color_palette: value === 'theme' ? value : undefined });
             this.syncColorInputs();
@@ -544,6 +549,20 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             this._set({ engine_mode: el.checked ? (hasEngineTuning(c) ? 'auto' : undefined) : 'manual' });
         });
         on('#auto_pause', 'change', el => this._set({ auto_pause: el.checked || undefined }));
+        on('#max_fps', 'change', el => {
+            const raw = el.value.trim();
+            if (!raw) {
+                this._set({ max_fps: undefined });
+                return;
+            }
+            const value = Math.round(Number(raw));
+            if (Number.isFinite(value) && value >= 10 && value <= 60) {
+                this._set({ max_fps: value });
+            } else {
+                this._set({ max_fps: undefined });
+            }
+        });
+        radios('cloud_shapes', value => this._set({ cloud_shapes: value === 'original' ? 'original' : undefined }));
         radios('sky_follows', value => this._set({ enable_day_night_cycle: value === 'hours' || undefined }));
         for (const [key, def] of [['sunrise_hour', 6], ['sunset_hour', 20]] as const) {
             on(`#${key}`, 'change', el => {
@@ -612,6 +631,7 @@ export class AnimatedWeatherCardEditor extends HTMLElement implements LovelaceCa
             ...(['1', '0.5', '0.25'].includes(speed) ? [] : [{ value: speed, label: `${speed}× (set in YAML)` }]),
         ], speed, value => this._set({ plane_speed: value === '1' ? undefined : Number(value) }));
         on('#planes_on_load', 'change', el => this._set({ planes_on_load: el.checked || undefined }));
+        on('#planes_under_words', 'change', el => this._set({ planes_under_words: el.checked || undefined }));
 
         // Seasons: off writes nothing, and each effect only when it's turned off
         this._bindSelect('seasonal', [

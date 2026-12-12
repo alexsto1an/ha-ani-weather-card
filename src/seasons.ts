@@ -217,4 +217,36 @@ export interface SeasonsOverlay {
 
 export interface SeasonsViews {
     attach(host: SeasonsHost): SeasonsOverlay;
+    /** A string of lights alone, for a card with no sky layers of its own (not in the first seasons bundles) */
+    lights?(host: LightsHost): LightsOverlay;
+}
+
+/** The seasons that string lights along a card's top edge: all a forecast card or a sun tracker shows of a season */
+export const LIGHT_SEASONS: readonly Season[] = ['christmas', 'halloween'];
+
+/** The season whose lights a card strings now, if one runs */
+export function lightSeason(seasonal: unknown, date: DateParts, place: SeasonPlace = {}): Season | null {
+    return seasonsOn(seasonal, date, place).find(s => LIGHT_SEASONS.includes(s)) ?? null;
+}
+
+/** A card that strings the lights alone, as the lights bundle sees it (the sun tracker) */
+export interface LightsHost {
+    /** Where the string hangs: an empty element over the card's own box, behind its words */
+    frame: HTMLElement;
+    /** The card's own fill, which says whether a theme's card is light or dark */
+    card: Element;
+    /** Each bulb in its own colour (seasonal_lights_style: multi) */
+    multi(): boolean;
+    /** The sky's phase behind them: dawn, day, dusk or night */
+    phase(): string;
+    /** The theme's palette: no sky behind them */
+    theme(): boolean;
+    /** Reduced motion or animate: false */
+    still(): boolean;
+}
+
+export interface LightsOverlay {
+    /** String this season's lights, or with none take them down */
+    update(season: Season | null): void;
+    destroy(): void;
 }

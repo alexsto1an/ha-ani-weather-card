@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-12
+
+The [README](README.md) has every option in full.
+
+### Added
+
+- **Planes under the text** (`planes_under_words: true`, Fly under the text in the editor's Planes). Planes fly the whole card's height, and one the card's text would mostly hide flies the open sky under it, between the note and the readings, at full strength and with its tag, higher planes still higher, where the card has that room. Off by default. Thanks to 0-zach ([#49](https://github.com/alexsto1an/ha-ani-weather-card/pull/49)).
+- **More kinds of cloud.** A sky was one cloud many times, at different sizes. There are five outlines now: the card's own, a low bank of three puffs, a small one, a tall heap and a long flat one. Each cloud takes one by its depth and its place, so a sky has several and neighbours differ. `cloud_shapes: original` (Clouds, One shape, in the editor's Sky and motion) keeps every cloud the card's first one. Thanks to gizmo-git-hub ([#31](https://github.com/alexsto1an/ha-ani-weather-card/issues/31)).
+- **The season's lights on the forecast card and the sun tracker.** Both take `seasonal` now (`auto`, `christmas` or `halloween`; off by default) and `seasonal_lights_style`, and string the weather card's fairy lights or lanterns along their top edge, so cards that sit side by side are dressed alike. The lights are all they show of a season; the forecast strip and the compact tracker have none. In their editors it's Seasonal lights, with Show all settings on ([#54](https://github.com/alexsto1an/ha-ani-weather-card/issues/54)).
+- **A frame rate cap** (`max_fps`, 10 to 60; Frame rate cap in the editor's Sky and motion), for wall panels and kiosks that run hot drawing the weather at the display's full rate. It caps the rain, snow, clouds, wind and planes, WebGL precipitation included; the lowest cap on a dashboard applies to every card on it. Thanks to binyaminyblatt ([#51](https://github.com/alexsto1an/ha-ani-weather-card/pull/51)).
+- **Background only** (`background_only: true`; Background only in the editor's Layout and colors): the sky and its weather alone, with no text, readings, forecast or note and no tap action, for a card used as a dashboard's background. Thanks to binyaminyblatt ([#52](https://github.com/alexsto1an/ha-ani-weather-card/pull/52)).
+
+### Fixed
+
+- **A long note from an entity wasn't shown.** With `note_entity` on a weather integration's summary, Environment Canada's say, the text is often 100 to 250 characters, more than the note's lines hold, and the card showed a note whole or not at all, so it showed none. An entity's note too long to show whole is now cut short with an ellipsis: up to four lines where there's room, one in a phone's five rows. The AI's notes are still shown whole. With the forecast on, a note that couldn't be shown also took the hourly row with it, leaving the turning line and the rail, and on a dashboard that sizes cards by their content the card shrank to match; now the note alone gives way ([#53](https://github.com/alexsto1an/ha-ani-weather-card/issues/53)).
+- **Planes on top of each other.** Where several aircraft fly at about the same altitude, as light aircraft do round a small airfield, they crossed the card in a pile with their tags over one another. A plane that would run into another at its height now flies just above or below it, in the nearest free lane, the higher of the two still the higher, so each can be read while it's overhead. Planes at different heights fly where they did. On a card too low for a second lane, the compact strip say, it waits at the edge until it can cross clear, and isn't flown if that takes more than half a minute (longer at a slower `plane_speed`) ([#48](https://github.com/alexsto1an/ha-ani-weather-card/issues/48)).
+- **Low planes on a tall card** were hardly seen. A plane's height was a share of the whole card, so on a card made tall by a forecast, a note or more readings, low traffic crossed behind the note nearly edge to edge, dimmed and without its tag. Planes now fly the sky at the card's top, no taller than a five-row card's, as the sun's light is placed: cruising traffic by the top edge and low traffic beside the temperature, at any card height. Cards of five rows or fewer are as they were.
+
 ## [1.5.0] - 2026-12-01
 
 Season's greetings! 🎄 The card gets some holiday cheer in this one: fairy lights, a sleigh across the moon and fireworks for the new year, with more seasons through the year. They're off by default so you have to turn them on if you want them.
@@ -247,7 +265,8 @@ The first public release: two cards for Home Assistant, the Animated Weather Car
 - **Try it first.** A [live demo](https://alexsto1an.github.io/ha-ani-weather-card/) runs the real card in your browser, on sample data or your own weather, and a [setup guide](https://alexsto1an.github.io/ha-ani-weather-card/setup/) walks through every step.
 - **Developer mode.** `dev_mode: true` shows sample weather with a panel for every condition, time of day and layer, and a Fly a plane button. Only a card in dev mode logs to the console.
 
-[Unreleased]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.3.2...v1.4.0

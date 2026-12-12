@@ -4,6 +4,6 @@
 // this bundle the first time a season runs; loading it hands the drawings to the card through a window global (the
 // two bundles don't share a module scope).
 
-import { attachSeasons } from './seasons-overlay';
+import { attachLights, attachSeasons } from './seasons-overlay';
 
-window.AnimatedWeatherCardSeasons = { attach: attachSeasons };
+window.AnimatedWeatherCardSeasons = { attach: attachSeasons, lights: attachLights };
