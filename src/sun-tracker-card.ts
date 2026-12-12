@@ -30,7 +30,7 @@ import { dateParts, lightSeason, seasonalOf, type LightsOverlay } from './season
 
 import { HOUR_EVENT, HourLink } from './hour-link';
 import { onSharedWeather, weatherOnSun } from './weather-share';
-import { DEV_EVENT, devBase, devCards, devMarked, devOffset, devSee, devSeason, loadDevWorld, type DevCard, type DevConfig } from './dev-link';
+import { DEV_EVENT, devBase, devCards, devMarked, devOffset, devSee, devSeason, loadDevWorld, type DevCard, type DevConfig, type DevMotion } from './dev-link';
 import { DEV_MARKER } from './styles/card';
 import { PlaceView } from './place';
 import { COMPACT_PATH, PathGeometry, REGULAR_PATH, VH, VW, hourFrac, pathElevation, xFor, yFor } from './sun-path';
@@ -827,6 +827,15 @@ class AnimatedSunTrackerCard extends HTMLElement implements DevCard {
     setAnimationsPaused(paused: boolean): void {
         this.wasManuallyPaused = paused;
         this._syncPause();
+    }
+
+    /** For the dev card: whether the sun's light moves, and when it doesn't, why */
+    devMotion(): DevMotion {
+        if (this.config.animate === false) return 'off';
+        if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 'reduced';
+        if (this.wasManuallyPaused) return 'paused';
+        if (document.hidden) return 'hidden';
+        return this._seen ? 'moving' : 'offscreen';
     }
 
     private _syncPause(): void {

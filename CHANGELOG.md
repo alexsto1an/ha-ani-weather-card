@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **The dev card checks the page.** A new Checks section looks for what usually goes wrong and names the card each finding is about: a card that's still and why (reduced motion, a hidden tab, off screen, `animate` off) or one that should be moving and isn't, the card loaded twice, a file that didn't load, an old copy in a cache, an entity that's missing or not reporting, a forecast with no hourly row, a note with no AI Task or no room, and WebGL 2. **Copy a report** puts it on the clipboard for an issue, with the versions, the browser and each card's options, and no entity names, places or notes.
+- **Quick tests on the dev card:** three planes at one height, a tour of every weather, and buttons to go to sunrise, noon, sunset and midnight, beside Fly a plane.
+
+### Changed
+
+- **The dev card folds.** Each of its sections (the condition, the time, the readings, the season, the forecast and notes, the tests, the checks) is a row that opens in place and says what it's set to while it's closed, so the card is a third of its length until you need more. The sections you leave open stay open in this browser.
+
 ## [1.6.0] - 2026-12-12
 
 The [README](README.md) has every option in full.

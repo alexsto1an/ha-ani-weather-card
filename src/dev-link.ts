@@ -15,6 +15,13 @@ export const DEV_ENTITY = 'weather.awc_dev';
 /** A card's options, as the world reads them: dev_mode, and the entities it names */
 export type DevConfig = { readonly [key: string]: unknown; dev_mode?: boolean };
 
+/**
+ * Whether a card's weather moves, and when it doesn't, why: its own `animate` is off, the device or app asks for
+ * reduced motion, the dev card's Pause all, the tab is hidden, the card is off screen, the window is in the
+ * background (auto_pause), or it's a forecast card with no weather of its own to move
+ */
+export type DevMotion = 'moving' | 'off' | 'reduced' | 'paused' | 'hidden' | 'offscreen' | 'background' | 'sky';
+
 /** A card on the page, as the dev card sees it */
 export interface DevCard extends HTMLElement {
     readonly devKind: 'weather' | 'forecast' | 'tracker';
@@ -25,6 +32,8 @@ export interface DevCard extends HTMLElement {
     flySeason?(): void;
     setAnimationsPaused?(paused: boolean): void;
     wasManuallyPaused?: boolean;
+    /** Whether it moves, and why not: none for a card that isn't one on the dashboard (the view that opens on tap) */
+    devMotion?(): DevMotion | undefined;
 }
 
 /** The world, set by the dev bundle while it's loaded */
