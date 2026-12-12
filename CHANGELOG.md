@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-12
+
 ### Added
 
 - **The dev card checks the page.** A new Checks section looks for what usually goes wrong and names the card each finding is about: a card that's still and why (reduced motion, a hidden tab, off screen, `animate` off) or one that should be moving and isn't, the card loaded twice, a file that didn't load, an old copy in a cache, an entity that's missing or not reporting, a forecast with no hourly row, a note with no AI Task or no room, and WebGL 2. **Copy a report** puts it on the clipboard for an issue, with the versions, the browser and each card's options, and no entity names, places or notes.
@@ -274,7 +276,8 @@ The first public release: two cards for Home Assistant, the Animated Weather Car
 - **Try it first.** A [live demo](https://alexsto1an.github.io/ha-ani-weather-card/) runs the real card in your browser, on sample data or your own weather, and a [setup guide](https://alexsto1an.github.io/ha-ani-weather-card/setup/) walks through every step.
 - **Developer mode.** `dev_mode: true` shows sample weather with a panel for every condition, time of day and layer, and a Fly a plane button. Only a card in dev mode logs to the console.
 
-[Unreleased]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.4.0...v1.4.1
