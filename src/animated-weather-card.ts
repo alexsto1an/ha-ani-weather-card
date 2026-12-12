@@ -2412,18 +2412,22 @@ class AnimatedWeatherCard extends HTMLElement implements LovelaceCard, DevCard {
             extras?.fitted();
             return;
         }
-        for (let i = 0; i < levels.length; i++) {
-            extras.setLevel(levels[i]);
-            const last = i === levels.length - 1;
-            for (const step of steps) {
-                if (!last && !['regular', 'close', 'compact'].includes(step[0])) break;
-                apply(step);
-                if (!overflows() && (last || extras.levelOk(overflows))) {
-                    extras.fitted();
-                    return;
+        const fitLevels = (list: typeof steps): boolean => {
+            for (let i = 0; i < levels.length; i++) {
+                extras.setLevel(levels[i]);
+                const last = i === levels.length - 1;
+                for (const step of list) {
+                    if (!last && !['regular', 'close', 'compact'].includes(step[0])) break;
+                    apply(step);
+                    if (!overflows() && (last || extras.levelOk(overflows))) return true;
                 }
             }
-        }
+            return false;
+        };
+        fitLevels(steps);
+        // A note that fits at no level (one too long to show whole) has taken every level down with it, to the last,
+        // and then gone itself: the forecast is fitted again without it, so it's the note alone that gives way
+        if (noted && card.dataset.note === 'none') fitLevels(steps.filter(step => step[1] === 'none'));
         extras.fitted();
     }
 
