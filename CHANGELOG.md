@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-12
+
+The [README](README.md) has every option in full.
+
 ### Added
 
 - **Planes under the text** (`planes_under_words: true`, Fly under the text in the editor's Planes). Planes fly the whole card's height, and one the card's text would mostly hide flies the open sky under it, between the note and the readings, at full strength and with its tag, higher planes still higher, where the card has that room. Off by default. Thanks to 0-zach ([#49](https://github.com/alexsto1an/ha-ani-weather-card/pull/49)).
@@ -261,7 +265,8 @@ The first public release: two cards for Home Assistant, the Animated Weather Car
 - **Try it first.** A [live demo](https://alexsto1an.github.io/ha-ani-weather-card/) runs the real card in your browser, on sample data or your own weather, and a [setup guide](https://alexsto1an.github.io/ha-ani-weather-card/setup/) walks through every step.
 - **Developer mode.** `dev_mode: true` shows sample weather with a panel for every condition, time of day and layer, and a Fly a plane button. Only a card in dev mode logs to the console.
 
-[Unreleased]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/alexsto1an/ha-ani-weather-card/compare/v1.3.2...v1.4.0
