@@ -1,0 +1,62 @@
+name: Rebuild JavaScript bundles
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_branch:
+        description: Branch to rebuild and update
+        required: true
+        default: automation/rebuild-russian-bundles
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build, type-check, test and commit bundles
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout target branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target_branch }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type-check
+        run: npm run type-check
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build all bundles
+        run: npm run build
+
+      - name: Verify Russian strings in generated bundles
+        run: |
+          grep -R -n -E 'По ощущениям|Анализ прогноза|Облачность|Солнечный полдень' animated-weather-card*.js
+
+      - name: Commit generated bundles to target branch
+        env:
+          TARGET_BRANCH: ${{ inputs.target_branch }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add animated-weather-card*.js
+          if git diff --cached --quiet; then
+            echo "Generated bundles are already up to date."
+            exit 0
+          fi
+          git commit -m "Build JavaScript bundles with Russian translations [skip ci]"
+          git push origin "HEAD:${TARGET_BRANCH}"
