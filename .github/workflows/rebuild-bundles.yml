@@ -55,17 +55,40 @@ jobs:
         run: |
           node <<'NODE'
           const fs = require('node:fs');
+
           const files = fs.readdirSync('.').filter(name =>
             name.startsWith('animated-weather-card') && name.endsWith('.js')
           );
           if (!files.length) throw new Error('No generated JavaScript bundles found');
-          const all = files.map(file => fs.readFileSync(file, 'utf8')).join('\n');
-          for (const phrase of ['Сейчас', 'Почасовой прогноз', 'Вернуться к текущему времени']) {
-            if (!all.includes(phrase)) {
-              throw new Error('Missing Russian translation in generated bundles: ' + phrase);
+
+          // esbuild emits non-ASCII characters as JavaScript Unicode escapes.
+          // Decode those escapes before checking the human-readable translations.
+          const bundles = new Map(files.map(file => [
+            file,
+            fs.readFileSync(file, 'utf8').replace(/\\u([0-9a-fA-F]{4})/g, (_, hex) =>
+              String.fromCharCode(parseInt(hex, 16))
+            ),
+          ]));
+
+          const phrases = ['Сейчас', 'Почасовой прогноз', 'Вернуться к текущему времени'];
+          const missing = phrases.filter(phrase =>
+            ![...bundles.values()].some(content => content.includes(phrase))
+          );
+
+          if (missing.length) {
+            console.error('Generated bundles checked: ' + files.join(', '));
+            for (const phrase of missing) {
+              console.error('Missing Russian translation: ' + phrase);
             }
+            throw new Error('Russian translation verification failed');
           }
-          console.log('Verified Russian translations in: ' + files.join(', '));
+
+          for (const phrase of phrases) {
+            const foundIn = [...bundles.entries()]
+              .filter(([, content]) => content.includes(phrase))
+              .map(([file]) => file);
+            console.log('Verified "' + phrase + '" in: ' + foundIn.join(', '));
+          }
           NODE
 
       - name: Commit generated bundles to target branch
