@@ -1,6 +1,15 @@
 name: Rebuild JavaScript bundles
 
 on:
+  push:
+    branches:
+      - automation/rebuild-russian-bundles
+    paths:
+      - 'src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'esbuild.config.js'
+      - '.github/workflows/rebuild-bundles.yml'
   workflow_dispatch:
     inputs:
       target_branch:
