@@ -55,11 +55,11 @@ jobs:
         run: |
           node <<'NODE'
           const fs = require('node:fs');
-          const files = fs.readdirSync('.').filter(name => /^animated-weather-card.*\\.js$/.test(name));
+          const files = fs.readdirSync('.').filter(name => /^animated-weather-card.*\.js$/.test(name));
           if (!files.length) throw new Error('No generated JavaScript bundles found');
           const decode = value => value
-            .replace(/\\\\u\\{([0-9a-f]+)\\}/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
-            .replace(/\\\\u([0-9a-f]{4})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
+            .replace(/\\u\{([0-9a-f]+)\}/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+            .replace(/\\u([0-9a-f]{4})/gi, (_, hex) => String.fromCharCode(parseInt(hex, 16)));
           const all = files.map(file => decode(fs.readFileSync(file, 'utf8'))).join('\\n');
           for (const phrase of ['Сейчас', 'Почасовой прогноз', 'Вернуться к текущему времени']) {
             if (!all.includes(phrase)) throw new Error('Missing Russian translation in generated bundles: ' + phrase);
