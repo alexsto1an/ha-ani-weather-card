@@ -40,6 +40,21 @@ const NB: Partial<Record<CardString, string>> = {
 
 // One object literal, with no statement after it, so a bundle that never asks for a card string leaves the table out
 const STRINGS: Record<string, Partial<Record<CardString, string>>> = {
+    ru: {
+        feels_like: 'По ощущениям', indoors: 'В помещении',
+        sunrise: 'Восход', sunset: 'Закат', solar_noon: 'Солнечный полдень', daylight: 'Продолжительность дня',
+        first_light: 'Рассвет', last_light: 'Сумерки', moon: 'Луна',
+        in_duration: 'через {duration}',
+        daylight_day: '{delta} по сравнению со вчера', daylight_week: '{delta} по сравнению с прошлой неделей', daylight_month: '{delta} по сравнению с прошлым месяцем',
+        shift_earlier: 'на {delta} раньше', shift_later: 'на {delta} позже',
+        shift_day: '{shift}, чем вчера', shift_week: '{shift}, чем на прошлой неделе', shift_month: '{shift}, чем в прошлом месяце',
+        note_reading: 'Анализ прогноза', note_writing: 'Подготовка заметки',
+        uv_index: 'УФ-индекс',
+        uv_low: 'Низкий', uv_moderate: 'Умеренный', uv_high: 'Высокий', uv_very_high: 'Очень высокий', uv_extreme: 'Экстремальный',
+        rain_today: 'Дождь сегодня', rain_now: 'Дождь сейчас',
+        dew_point: 'Точка росы', visibility: 'Видимость', cloud_cover: 'Облачность', gusts: 'Порывы ветра',
+        aqi: 'Качество воздуха', aqi_good: 'Хорошее', aqi_moderate: 'Умеренное', aqi_sensitive: 'Вредно для чувствительных групп', aqi_unhealthy: 'Вредное', aqi_very_unhealthy: 'Очень вредное', aqi_hazardous: 'Опасное',
+    },
     en: {
         feels_like: 'Feels like', indoors: 'Indoors',
         sunrise: 'Sunrise', sunset: 'Sunset', solar_noon: 'Solar noon', daylight: 'Daylight',
@@ -394,9 +409,9 @@ export function formatDuration(hours: number, hass?: LocaleSource): string {
                 .format(h > 0 ? { hours: h, minutes: m } : { minutes: m });
         } catch { /* fall through */ }
     }
-    if (language.toLowerCase().split('-')[0] === 'uk') {
-        return h > 0 ? `${h}\u00a0год ${m}\u00a0хв` : `${m}\u00a0хв`;
-    }
+    const baseLanguage = language.toLowerCase().split('-')[0];
+    if (baseLanguage === 'uk') return h > 0 ? `${h}\u00a0год ${m}\u00a0хв` : `${m}\u00a0хв`;
+    if (baseLanguage === 'ru') return h > 0 ? `${h}\u00a0ч ${m}\u00a0мин` : `${m}\u00a0мин`;
     return h > 0 ? `${h}h ${m}m` : `${m}m`;
 }
 
@@ -422,8 +437,12 @@ export function formatDaylightChange(seconds: number, hass?: LocaleSource, signe
             if (text) return sign + text;
         } catch { /* fall through */ }
     }
-    const uk = language.toLowerCase().split('-')[0] === 'uk';
-    const unit: Record<string, string> = uk ? { hours: '\u00a0год', minutes: '\u00a0хв', seconds: '\u00a0с' } : { hours: 'h', minutes: 'm', seconds: 's' };
+    const baseLanguage = language.toLowerCase().split('-')[0];
+    const units: Record<string, Record<string, string>> = {
+        uk: { hours: '\u00a0год', minutes: '\u00a0хв', seconds: '\u00a0с' },
+        ru: { hours: '\u00a0ч', minutes: '\u00a0мин', seconds: '\u00a0с' },
+    };
+    const unit = units[baseLanguage] ?? { hours: 'h', minutes: 'm', seconds: 's' };
     return sign + Object.entries(parts).map(([k, v]) => `${v}${unit[k]}`).join(' ');
 }
 

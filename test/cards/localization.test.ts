@@ -62,6 +62,14 @@ describe('localized weather card', () => {
         expect(card.querySelector('.indoor-label')!.textContent).toBe('Innen');
     });
 
+    it('renders Russian labels and the profile clock', async () => {
+        await mount(hass(true, 'ru', 'language'));
+        expect(sunMetric().querySelector('.attribute-label > span')!.textContent).toBe('Закат');
+        expect(sunMetric().querySelector('.attribute-text')!.textContent).toBe('19:12');
+        expect(card.querySelector('.feels-like')!.textContent).toMatch(/^По ощущениям /);
+        expect(card.querySelector('.indoor-label')!.textContent).toBe('В помещении');
+    });
+
     it.each(['uk', 'uk-UA'])('renders Ukrainian labels and the profile clock for %s', async (language) => {
         await mount({ ...hass(true, language, 'language'), language: 'en' });
         expect(sunMetric().querySelector('.attribute-label > span')!.textContent).toBe('Захід сонця');

@@ -81,6 +81,12 @@ describe('durations', () => {
         expect(formatDuration(0.5, { locale: { language: 'uk' } })).toBe('30\u00a0хв');
     });
 
+    it('formats Russian duration units on older browsers', () => {
+        intl.DurationFormat = undefined;
+        expect(formatDuration(8 + 43 / 60, { locale: { language: 'ru-RU' } })).toBe('8\u00a0ч 43\u00a0мин');
+        expect(formatDuration(0.5, { locale: { language: 'ru' } })).toBe('30\u00a0мин');
+    });
+
     it('uses the browser duration format in the dashboard language when there is one', () => {
         const calls: unknown[] = [];
         intl.DurationFormat = class {

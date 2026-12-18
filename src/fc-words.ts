@@ -194,7 +194,37 @@ const DE: FcWords = {
     no_forecast: 'Diese Wetter-Entität hat keine Vorhersage',
 };
 
-export const FC_WORDS: Record<string, FcWords> = { en: EN, de: DE, ...FC_WORDS_MORE };
+const RU: FcWords = {
+    now: 'Сейчас', back: 'Вернуться к текущему времени', hours: 'Ближайшие часы', hourly: 'Почасовой прогноз', daily: 'Прогноз по дням', show: 'Показать',
+    today: 'Сегодня', tonight: 'Сегодня ночью',
+    temp: ['Темп.', 'Темп.'], feels: ['По ощущениям', 'Ощущ.'],
+    chance_rain: 'Вероятность дождя', chance_snow: 'Вероятность снега', chance_sleet: 'Вероятность мокрого снега',
+    amount_rain: 'Количество дождя', amount_snow: 'Количество снега', amount_sleet: 'Количество мокрого снега',
+    chance: 'Вероятность', amount: 'Количество',
+    name_temp: 'Температура', name_feels: 'Ощущаемая температура',
+    name_chance_rain: 'Вероятность дождя', name_chance_snow: 'Вероятность снега', name_chance_sleet: 'Вероятность мокрого снега',
+    name_amount_rain: 'Количество дождя', name_amount_snow: 'Количество снега', name_amount_sleet: 'Количество мокрого снега',
+    chip_uv: ['УФ-индекс', 'УФ'], chip_wind: ['Ветер', 'Ветер'], chip_gust: ['Порывы ветра', 'Порывы'], chip_humidity: ['Влажность', 'Влажн.'], chip_dew: ['Точка росы', 'Роса'], chip_cloud: ['Облачность', 'Облака'], chip_pressure: ['Давление', 'Давл.'], name_gust: 'Порывы ветра',
+    degrees: '{v} градусов', percent: '{v} процентов',
+    day_row: '{day}: {cond}, минимум {lo}, максимум {hi}', day_now: ', сейчас {v}',
+    h: 'М', l: 'М', high_low: 'Максимум {h}, минимум {l}',
+    rain: 'Дождь', snow: 'Снег', sleet: 'Мокрый снег', storms: 'Грозы',
+    from: '{k} с {a}', from_to: '{k} с {a} до {b}', until: '{k} до {b}', all_day: '{k} весь день', all_night: '{k} всю ночь',
+    until_bare: 'до {b}', all_day_bare: 'весь день', all_night_bare: 'всю ночь',
+    dry_day: 'Весь день без осадков', dry_night: 'Ночью без осадков', dry_morning: 'Утром без осадков',
+    k_today: '{k} сегодня', k_tomorrow: '{k} завтра', midnight: 'полночь',
+    chance_of: 'Вероятность {v}%',
+    sunny: 'Ясно', 'clear-night': 'Ясно', partlycloudy: 'Переменная облачность', cloudy: 'Облачно', fog: 'Туман', rainy: 'Дождь', pouring: 'Сильный дождь',
+    lightning: 'Гроза', 'lightning-rainy': 'Гроза', snowy: 'Снег', 'snowy-rainy': 'Мокрый снег', hail: 'Град', windy: 'Ветрено',
+    'windy-variant': 'Ветрено', exceptional: 'Неблагоприятные условия',
+    view: 'Погода: {place}', close: 'Закрыть', more: 'История и настройки', now_head: 'Сейчас', at_head: 'В {t}',
+    wind: 'Ветер', gusts: 'Порывы {v}', humidity: 'Влажность', dew_point: 'Точка росы', uv: 'УФ-индекс', uv_max: 'Максимальный УФ-индекс сегодня', rain_event: 'Текущий дождь', rain_week: 'Дождь за неделю', rain_month: 'Дождь за месяц', rain_year: 'Дождь за год', cloud_cover: 'Облачность',
+    precipitation: 'Осадки', visibility: 'Видимость', pressure: 'Давление', feels_like: 'По ощущениям',
+    clock: 'Часы и погода', alarm: 'Будильник', gusts_to: 'Порывы до {v} в {t}', freezing: '{v} в {t}',
+    no_forecast: 'Для этой погодной сущности нет прогноза',
+};
+
+export const FC_WORDS: Record<string, FcWords> = { en: EN, de: DE, ru: RU, ...FC_WORDS_MORE };
 
 /** The forecast's words in the dashboard's language ("pt-BR" → "pt" → English) */
 export function fcWords(hass?: LocaleSource): FcWords {

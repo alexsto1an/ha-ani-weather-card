@@ -2,6 +2,8 @@
 
 # Animated Weather Card
 
+[Русская версия документации](README.ru.md)
+
 **Live weather, on your dashboard.**
 
 [![GitHub Release](https://img.shields.io/github/v/release/alexsto1an/ha-ani-weather-card?style=flat-square)](https://github.com/alexsto1an/ha-ani-weather-card/releases)
