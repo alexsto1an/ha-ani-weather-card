@@ -53,7 +53,7 @@ jobs:
 
       - name: Verify Russian strings in generated bundles
         run: |
-          grep -R -n -E 'По ощущениям|Анализ прогноза|Облачность|Солнечный полдень' animated-weather-card*.js
+          grep -R -n -E 'Сейчас|Почасовой прогноз|Вернуться к текущему времени' animated-weather-card*.js
 
       - name: Commit generated bundles to target branch
         env:
