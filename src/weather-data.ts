@@ -2,7 +2,7 @@
 
 import { HomeAssistant, HassEntity, AnimatedWeatherCardConfig } from './types';
 import { convertWindSpeedToKmh, formatLocalizedNumber, lookup } from './utils';
-import { CardString, localizeString } from './localize';
+import { CardString, localizeString, localizeUnit } from './localize';
 import { UvLevel, uvLevel, uvLevels } from './metrics';
 import { cardNow, cardDate } from './clock';
 
@@ -67,7 +67,7 @@ export function uvWord(hass: HomeAssistant | undefined, level: UvLevel): string 
 /** A rain amount or rate as the card shows it: in its sensor's unit, to a tenth (a hundredth in inches) */
 export function formatRain(value: number, unit: string, hass?: HomeAssistant): string {
     const decimals = /\bin\b|inch/i.test(unit) ? 2 : 1;
-    return `${formatLocalizedNumber(Math.max(0, value), hass, decimals)} ${unit}`.trim();
+    return `${formatLocalizedNumber(Math.max(0, value), hass, decimals)} ${localizeUnit(unit, hass)}`.trim();
 }
 
 /** One rain sensor's value and unit; null when its state isn't a number */
@@ -278,7 +278,7 @@ function processHomeAssistantData(hass: HomeAssistant, config: AnimatedWeatherCa
         const n = typeof raw === 'number' ? raw : parseFloat(raw as string);
         if (!isFinite(n)) return false;
         windSpeedValue = convertWindSpeedToKmh(n, unit || "km/h");
-        windSpeed = formatLocalizedNumber(Math.round(n), hass) + " " + (unit || "km/h");
+        windSpeed = formatLocalizedNumber(Math.round(n), hass) + " " + localizeUnit(unit || "km/h", hass);
         return true;
     };
     const windSpeedSensor = config.wind_speed_sensor_entity ? hass.states[config.wind_speed_sensor_entity] : undefined;
@@ -297,7 +297,7 @@ function processHomeAssistantData(hass: HomeAssistant, config: AnimatedWeatherCa
         const n = typeof raw === 'number' ? raw : parseFloat(raw as string);
         if (!isFinite(n)) return null;
         const decimals = unit.toLowerCase() === 'inhg' ? 2 : 0;
-        return formatLocalizedNumber(n, hass, decimals) + " " + unit;
+        return formatLocalizedNumber(n, hass, decimals) + " " + localizeUnit(unit, hass);
     };
     const parsePressureNumber = (raw: unknown): number | null => {
         const n = typeof raw === 'number' ? raw : parseFloat(raw as string);

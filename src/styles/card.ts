@@ -676,6 +676,9 @@ ${iconBoxCss('animated-weather-card')}
           grid-template-columns: repeat(2, minmax(0, 1fr));
           justify-content: stretch;
         }
+        .animated-weather-card[data-metrics="grid"] .weather-attributes > div:last-child:nth-child(odd) {
+          grid-column: span 2;
+        }
 
         /* Values only (labels hidden): give the numbers a touch more presence */
         .weather-attributes.values-only .attribute-value { font-size: var(--awc-px-read, calc(18px * var(--awc-ts-read, 1))); }

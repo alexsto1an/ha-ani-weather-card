@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { localizeString, useAmPm, formatTime, formatDuration, timeHtml, cardLanguage, CARD_STRINGS } from '../../src/localize';
+import { localizeString, useAmPm, formatTime, formatDuration, timeHtml, cardLanguage, CARD_STRINGS, localizeUnit } from '../../src/localize';
 import { FC_WORDS } from '../../src/fc-words';
 
 // 19:12 local time, whatever zone the tests run in
@@ -65,18 +65,21 @@ describe('times', () => {
 });
 
 describe('durations', () => {
-    const intl = Intl as unknown as { DurationFormat?: unknown };
-    const original = intl.DurationFormat;
-    afterEach(() => { intl.DurationFormat = original; });
+    const intl = Intl as unknown as { DurationFormat?: unknown, NumberFormat?: unknown };
+    const originalDuration = intl.DurationFormat;
+    const originalNumber = intl.NumberFormat;
+    afterEach(() => { intl.DurationFormat = originalDuration; intl.NumberFormat = originalNumber; });
 
     it('falls back to "8h 43m" where the browser cannot format durations', () => {
         intl.DurationFormat = undefined;
+        intl.NumberFormat = undefined;
         expect(formatDuration(8 + 43 / 60, { locale: { language: 'de' } })).toBe('8h 43m');
         expect(formatDuration(0.5, { locale: { language: 'de' } })).toBe('30m');
     });
 
     it('keeps Ukrainian duration units on older browsers', () => {
         intl.DurationFormat = undefined;
+        intl.NumberFormat = undefined;
         expect(formatDuration(8 + 43 / 60, { locale: { language: 'uk-UA' } })).toBe('8\u00a0год 43\u00a0хв');
         expect(formatDuration(0.5, { locale: { language: 'uk' } })).toBe('30\u00a0хв');
     });
@@ -89,5 +92,68 @@ describe('durations', () => {
         };
         expect(formatDuration(8 + 43 / 60, { locale: { language: 'de' } })).toBe('8 Std. 43 Min.');
         expect(calls[0]).toEqual(['de', { style: 'narrow' }]);
+    });
+
+    it('uses the browser duration format in the dashboard language on older browsers', () => {
+        intl.DurationFormat = undefined;
+        const calls: unknown[] = [];
+        intl.NumberFormat = class {
+            private unit?: string;
+            constructor(locale: string, options: { unit?: string }) {
+                this.unit = options?.unit;
+                calls.push([locale, options]);
+            }
+            format(value: string) {
+                return this.unit === 'hour' ? `${value ?? 0} ч` : this.unit === 'minute' ?`${value} мин` : '';
+            }
+        };
+        expect(formatDuration(8 + 43 / 60, { locale: { language: 'ru' } })).toBe('8 ч 43 мин');
+        expect(calls[0]).toEqual(['ru', { style: 'unit', unit: 'hour', unitDisplay: 'narrow' }]);
+        expect(calls[1]).toEqual(['ru', { style: 'unit', unit: 'minute', unitDisplay: 'narrow' }]);
+    });
+});
+
+describe('localizeUnit', () => {
+    const intl = Intl as unknown as { NumberFormat?: unknown };
+    const originalNumber = intl.NumberFormat;
+    afterEach(() => { intl.NumberFormat = originalNumber; });
+
+    it.each(['uk','ru'])('translates from the CARD_UNIT_STRINGS.%s table', (language: string) => {
+        intl.NumberFormat = undefined;
+        const hass = { locale: { language } };
+
+        expect(localizeUnit('hPa', hass)).toBe('гПа');
+        expect(localizeUnit('mmHg', hass)).toBe('мм рт.ст.');
+    });
+
+    it.each(['en', 'de', 'fr'])('no %s translation gets original from the CARD_UNIT_STRINGS.en table', (language: string) => {
+        intl.NumberFormat = undefined;
+        const hass = { locale: { language } };
+
+        expect(localizeUnit('hPa', hass)).toBe('hPa');
+        expect(localizeUnit('mmHg', hass)).toBe('mmHg');
+    });
+
+    it('uses Intl.NumberFormat for units not in the table', () => {
+        const hass = { locale: { language: 'ru' } };
+        const calls: unknown[] = [];
+        intl.NumberFormat = class {
+            constructor(locale: string, options: { style?: string, unit?: string, unitDisplay?: string }) { calls.push([locale, options]); }
+            formatToParts(value: string) {
+                return [
+                    { type: 'integer', value: '0' },
+                    { type: 'literal', value: ' ' },
+                    { type: 'unit', value: 'мм' }
+                ] }
+        };
+        expect(localizeUnit('mm', hass)).toBe('мм');
+        expect(calls[0]).toEqual(['ru', { style: 'unit', unit: 'millimeter', unitDisplay: 'short' }]);
+    });
+
+    it('falls back to the raw string if hass or unit is missing', () => {
+        intl.NumberFormat = undefined;
+        expect(localizeUnit(undefined, { locale: { language: 'ru' } })).toBe('');
+        expect(localizeUnit('hPa', undefined)).toBe('hPa');
+        expect(localizeUnit('unknown-unit', { locale: { language: 'ru' } })).toBe('unknown-unit');
     });
 });

@@ -7,7 +7,7 @@ import type { Reading, ReadingType } from './readings';
 import { WEATHER_ATTRIBUTE, aqiLevel, aqiLevels, AqiLevel } from './readings';
 import type { IconName } from './icons';
 import { cardLocalize, escapeHtml, formatLocalizedNumber, lookup } from './utils';
-import { CardString, formatTime, localizeString, timeHtml } from './localize';
+import { CardString, formatTime, localizeString, localizeUnit, timeHtml } from './localize';
 import { formatRain, rainLabel, rainSensor, temperatureDecimals, uvReading, windBearingOf } from './weather-data';
 
 export interface ReadingView {
@@ -56,7 +56,7 @@ function source(hass: HomeAssistant | undefined, config: AnimatedWeatherCardConf
     return { value: num(w?.attributes?.[attr]), unit: typeof unit === 'string' ? unit : fallbackUnit };
 }
 
-const withUnit = (text: string, unit: string) => (unit ? `${text} ${unit}` : text);
+const withUnit = (text: string, unit: string, hass: HomeAssistant | undefined) => (unit ? `${text} ${localizeUnit(unit, hass)}` : text);
 const dash = '--';
 
 /** A Home Assistant label where its frontend has one, else the card's own */
@@ -95,12 +95,12 @@ export function readingView(hass: HomeAssistant | undefined, config: AnimatedWea
             const { value, unit } = source(hass, config, r, 'wind_speed_unit', 'km/h');
             const dir = r.direction_entity ? hass?.states[r.direction_entity]?.state : undefined;
             const bearing = windBearingOf(dir) ?? windBearingOf(weatherOf(hass, config, r)?.attributes?.wind_bearing);
-            return { ...plain(cardLocalize(hass, 'ui.card.weather.attributes.wind_speed', 'Wind'), 'wind', value === null ? dash : withUnit(f(value), unit || 'km/h')), bearing };
+            return { ...plain(cardLocalize(hass, 'ui.card.weather.attributes.wind_speed', 'Wind'), 'wind', value === null ? dash : withUnit(f(value), unit || 'km/h', hass)), bearing };
         }
         case 'pressure': {
             const { value, unit } = source(hass, config, r, 'pressure_unit', 'hPa');
             const u = unit || 'hPa';
-            return { ...plain(cardLocalize(hass, 'ui.card.weather.attributes.air_pressure', 'Pressure'), 'pressure', value === null ? dash : withUnit(f(value, u.toLowerCase() === 'inhg' ? 2 : 0), u)), pressure: value };
+            return { ...plain(cardLocalize(hass, 'ui.card.weather.attributes.air_pressure', 'Pressure'), 'pressure', value === null ? dash : withUnit(f(value, u.toLowerCase() === 'inhg' ? 2 : 0), u, hass)), pressure: value };
         }
         case 'sun':
             return sunView(hass, config);
@@ -133,7 +133,7 @@ export function readingView(hass: HomeAssistant | undefined, config: AnimatedWea
         }
         case 'visibility': {
             const { value, unit } = source(hass, config, r, 'visibility_unit', 'km');
-            return plain(haLabel(hass, 'visibility', 'visibility'), 'eye', value === null ? dash : withUnit(f(value, value < 10 ? 1 : 0), unit));
+            return plain(haLabel(hass, 'visibility', 'visibility'), 'eye', value === null ? dash : withUnit(f(value, value < 10 ? 1 : 0), unit, hass));
         }
         case 'cloud_cover': {
             const { value } = source(hass, config, r);
@@ -141,7 +141,7 @@ export function readingView(hass: HomeAssistant | undefined, config: AnimatedWea
         }
         case 'gust': {
             const { value, unit } = source(hass, config, r, 'wind_speed_unit', 'km/h');
-            return plain(haLabel(hass, 'wind_gust_speed', 'gusts'), 'wind', value === null ? dash : withUnit(f(value), unit || 'km/h'));
+            return plain(haLabel(hass, 'wind_gust_speed', 'gusts'), 'wind', value === null ? dash : withUnit(f(value), unit || 'km/h', hass));
         }
         case 'sensor': {
             const e = r.entity ? hass?.states[r.entity] : undefined;
@@ -153,7 +153,7 @@ export function readingView(hass: HomeAssistant | undefined, config: AnimatedWea
             if (!text || text === e.state) {
                 const n = num(e.state);
                 const unit = typeof e.attributes?.unit_of_measurement === 'string' ? e.attributes.unit_of_measurement : '';
-                text = n === null ? e.state : withUnit(formatLocalizedNumber(n, hass, Math.min(2, (String(e.state).split('.')[1] ?? '').length)), unit);
+                text = n === null ? e.state : withUnit(formatLocalizedNumber(n, hass, Math.min(2, (String(e.state).split('.')[1] ?? '').length)), unit, hass);
             }
             return plain(label, icon, text);
         }

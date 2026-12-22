@@ -178,6 +178,8 @@ describe('sun tracker card', () => {
         tracker.hass = { ...sunHass(30), locale: { language: 'uk-UA', time_format: '24' } };
         expect(tracker.shadowRoot!.querySelector('.st-eyebrow span')!.textContent).toBe('Захід сонця');
         expect(tracker.shadowRoot!.querySelector('.st-metric[data-kind="daylight"] .st-metric-label span')!.textContent).toBe('Тривалість дня');
+        tracker.hass = { ...sunHass(30), language: 'ru', locale: { language: 'ru', time_format: '24' } };
+        expect(tracker.shadowRoot!.querySelector('.st-eyebrow span')!.textContent).toBe('Заход');
         tracker.remove();
     });
 

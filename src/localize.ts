@@ -209,7 +209,47 @@ const STRINGS: Record<string, Partial<Record<CardString, string>>> = {
         dew_point: 'Точка роси', visibility: 'Видимість', cloud_cover: 'Хмарність', gusts: 'Пориви',
         aqi: 'Якість повітря', aqi_good: 'Добра', aqi_moderate: 'Помірна', aqi_sensitive: 'Шкідлива для чутливих', aqi_unhealthy: 'Шкідлива', aqi_very_unhealthy: 'Дуже шкідлива', aqi_hazardous: 'Небезпечна',
     },
+    ru: {
+        feels_like: 'По ощущению', indoors: 'В помещении',
+        sunrise: 'Восход', sunset: 'Заход', solar_noon: 'Зенит', daylight: 'Световой день',
+        first_light: 'Рассвет', last_light: 'Сумерки', moon: 'Луна',
+        in_duration: 'через {duration}',
+        daylight_day: '{delta} со вчерашнего дня', daylight_week: '{delta} с прошлой недели', daylight_month: '{delta} с прошлого месяца',
+        shift_earlier: 'на {delta} раньше', shift_later: 'на {delta} позже',
+        shift_day: '{shift}, чем вчера', shift_week: '{shift}, чем на прошлой неделе', shift_month: '{shift}, чем в прошлом месяце',
+        note_reading: 'Анализ прогноза', note_writing: 'Написание заметки',
+        uv_index: 'УФ-индекс',
+        uv_low: 'Низкий', uv_moderate: 'Умеренный', uv_high: 'Высокий', uv_very_high: 'Очень высокий', uv_extreme: 'Экстремальный',
+        rain_today: 'Осадки', rain_now: 'Интенсивность',
+        dew_point: 'Точка росы', visibility: 'Видимость', cloud_cover: 'Облачно', gusts: 'Порывы',
+        aqi: 'Качество воздуха', aqi_good: 'Хорошее', aqi_moderate: 'Среднее', aqi_sensitive: 'Слегка вредное', aqi_unhealthy: 'Вредное', aqi_very_unhealthy: 'Очень вредное', aqi_hazardous: 'Опасное',
+    },
 };
+
+const ECMA_UNITS: Record<string, string> = {
+    'm/s': 'meter-per-second',
+    'km/h': 'kilometer-per-hour',
+    'mm/h': 'millimeter-per-hour',
+    'mph': 'mile-per-hour',
+    'km': 'kilometer',
+    'mi': 'mile',
+    'mm': 'millimeter',
+    'in': 'inch',
+};
+
+export type CardUnitString = 'hpa' | 'kpa' | 'mmhg' | 'inhg' | 'mbar';
+
+const UNIT_STRINGS: Record<string, Partial<Record<CardUnitString, string>>> = {
+    en: {
+        hpa: 'hPa', kpa: 'kPa', mmhg: 'mmHg', inhg: 'inHg', mbar: 'mbar',
+    },
+    uk: {
+        hpa: 'гПа', kpa: 'кПа', mmhg: 'мм рт.ст.', mbar: 'мбар',
+    },
+    ru: {
+        hpa: 'гПа', kpa: 'кПа', mmhg: 'мм рт.ст.', mbar: 'мбар',
+    },
+}
 
 /** The parts of `hass` these helpers read. */
 export interface LocaleSource {
@@ -259,6 +299,7 @@ export function fromTable<K extends string>(table: Record<string, Partial<Record
 
 /** The strings by language, for tests and docs. */
 export const CARD_STRINGS: Readonly<typeof STRINGS> = STRINGS;
+export const CARD_UNIT_STRINGS: Readonly<typeof UNIT_STRINGS> = UNIT_STRINGS;
 
 /**
  * Whether times use AM/PM, the way Home Assistant decides it: the user's
@@ -403,10 +444,17 @@ export function formatDuration(hours: number, hass?: LocaleSource): string {
     const DurationFormat = (Intl as unknown as {
         DurationFormat?: new (locale?: string, options?: { style: string }) => { format(d: object): string };
     }).DurationFormat;
-    if (DurationFormat && hass) {
+    if (hass) {
+        if (DurationFormat) {
+            try {
+                return new DurationFormat(language, { style: 'narrow' })
+                    .format(h > 0 ? { hours: h, minutes: m } : { minutes: m });
+            } catch { /* fall through */ }
+        }
         try {
-            return new DurationFormat(language, { style: 'narrow' })
-                .format(h > 0 ? { hours: h, minutes: m } : { minutes: m });
+            const fmt = (val: number, unit: 'hour' | 'minute') =>
+                new Intl.NumberFormat(language, { style: 'unit', unit, unitDisplay: 'narrow' }).format(val);
+            return h > 0 ? `${fmt(h, 'hour')} ${fmt(m, 'minute')}` : fmt(m, 'minute');
         } catch { /* fall through */ }
     }
     if (language.toLowerCase().split('-')[0] === 'uk') {
@@ -473,4 +521,34 @@ export function timeHtml(formatted: string, ampmClass: string): string {
     const match = formatted.match(/^(.*?)\s?([AaPp]\.?\s?[Mm]\.?)$/);
     if (!match) return escapeHtml(formatted);
     return `${escapeHtml(match[1])}<span class="${ampmClass}">${escapeHtml(match[2])}</span>`;
+}
+
+/**
+ * The unit in the dashboard's language: browser-formatted via Intl.NumberFormat where supported, or from the card's string table
+ * for pressure units, falling back to the raw string.
+ */
+export function localizeUnit(
+    unit: string | undefined,
+    hass?: LocaleSource,
+): string {
+    const raw = unit ?? '';
+    if (!raw || !hass) return raw;
+
+    const ecmaUnit = ECMA_UNITS[raw.toLowerCase()];
+    if (!ecmaUnit) {
+        const key = raw.toLowerCase() as CardUnitString;
+        return key in CARD_UNIT_STRINGS.en ? fromTable(CARD_UNIT_STRINGS, hass, key) : raw;
+    }
+
+    try {
+        const language = cardLanguage(hass);
+        const parts = new Intl.NumberFormat(language, {
+            style: 'unit',
+            unit: ecmaUnit,
+            unitDisplay: 'short',
+        }).formatToParts(0);
+        const unitPart = parts.find(p => p.type === 'unit')?.value;
+        if (unitPart && unitPart.trim()) return unitPart;
+    } catch { }
+    return raw;
 }

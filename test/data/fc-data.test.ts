@@ -60,6 +60,17 @@ describe('the turning line', () => {
         expect(turningLine(starts, hass('uk'))!.text).toBe('Дощ з півночі до 01:00');
         expect(turningLine(stops, hass('uk'))!.text).toBe('Дощ до півночі');
     });
+    it('in Russian and with 24 hours: the language\'s own order', () => {
+        const tl = new Timeline(hourly(['cloudy', 'cloudy', 'cloudy', 'cloudy', 'rainy', 'rainy', 'cloudy']), 'hourly', now);
+        expect(turningLine(tl, hass('ru'))!.text).toBe('Дождь с 17:00 до 19:00');
+    });
+    it('in Russian genitive for midnight after both prepositions', () => {
+        const late = today(23, 10).getTime();
+        const starts = new Timeline(hourly(['cloudy', 'rainy', 'cloudy'], 23), 'hourly', late);
+        const stops = new Timeline(hourly(['rainy', 'cloudy'], 23), 'hourly', late);
+        expect(turningLine(starts, hass('ru'))!.text).toBe('Дождь с полуночи до 01:00');
+        expect(turningLine(stops, hass('ru'))!.text).toBe('Дождь до полуночи');
+    });
     it('days only: today or tomorrow', () => {
         const days: ForecastEntry[] = [{ datetime: today(12).toISOString(), condition: 'sunny' }, { datetime: new Date(today(12).getTime() + 24 * HOUR).toISOString(), condition: 'rainy' }];
         expect(turningLine(new Timeline(days, 'daily', now), hass())!.text).toBe('Rain tomorrow');
